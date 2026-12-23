@@ -400,8 +400,8 @@ class TestPricingEngineIntegration:
         s_idx = np.argmin(np.abs(s_grid - 100.0))
         option_price = prices[0, s_idx]  # At t=0
 
-        # Should be reasonable for ATM call
-        assert 5.0 <= option_price <= 15.0
+        # Black-Scholes value 4.6150; the 21-node log grid leaves a discretization error below 0.15
+        assert option_price == pytest.approx(4.6150, abs=0.15)
 
         # Compute Greeks
         greeks = engine.compute_greeks(prices, s_grid)
