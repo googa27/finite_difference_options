@@ -3,7 +3,13 @@
 import numpy as np
 from scipy.stats import norm
 
-from finite_difference_options.pricing import OptionPricer
+from finite_difference_options.greeks import GreeksCalculatorFactory
+from finite_difference_options.pricing import (
+    OptionPricer,
+    create_unified_european_call,
+    create_unified_pricing_engine,
+)
+from finite_difference_options.processes import create_standard_heston
 from finite_difference_options.processes.affine import GeometricBrownianMotion
 from finite_difference_options.instruments.base import EuropeanCall
 
@@ -46,3 +52,26 @@ def test_finite_difference_greeks_match_analytical():
     assert abs(delta[-1, idx] - delta_a) < 1e-2
     assert abs(gamma[-1, idx] - gamma_a) < 2e-2
     assert abs(theta[-1, idx] - theta_a) < 1e-2
+
+
+def test_compute_greeks_theta_is_the_calendar_time_derivative():
+    """Unified surfaces run from valuation to maturity, so an at-the-money call has negative Theta."""
+    engine = create_unified_pricing_engine(GeometricBrownianMotion(mu=0.05, sigma=0.2))
+    s = np.linspace(0.0, 300.0, 301)
+    t = np.linspace(0.0, 0.5, 201)
+    prices = engine.price_option(create_unified_european_call(100.0, 0.5), s, time_grid=t)
+
+    theta = engine.compute_greeks(prices, s, time_grid=t)["theta"][0, 100]
+
+    assert np.isclose(theta, bs_call_greeks(100.0, 100.0, 0.05, 0.2, 0.5)[2], atol=0.02)
+    assert "theta" not in engine.compute_greeks(prices, s)
+
+
+def test_vega_uses_the_local_spacing_of_the_variance_grid():
+    variance = np.array([0.0, 0.01, 0.04, 0.1, 0.25, 0.5])
+    prices = np.broadcast_to(3.0 * variance, (2, 5, 6))
+    calculator = GreeksCalculatorFactory.create_calculator(create_standard_heston())
+
+    greeks = calculator.calculate(prices, np.linspace(4.0, 5.0, 5), variance, time_grid=np.array([0.0, 1.0]))
+
+    np.testing.assert_allclose(greeks["vega"], 3.0, rtol=1e-12)

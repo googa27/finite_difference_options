@@ -262,7 +262,7 @@ class TestUnifiedPricingEngine:
         for i, s in enumerate(s_grid):
             prices[:, i] = max(s - 100, 0)  # Call payoff
 
-        greeks = engine.compute_greeks(prices, s_grid)
+        greeks = engine.compute_greeks(prices, s_grid, time_grid=time_grid)
 
         assert "delta" in greeks
         assert "gamma" in greeks
@@ -288,7 +288,7 @@ class TestUnifiedPricingEngine:
             for j, _v in enumerate(v_grid):
                 prices[:, i, j] = max(s - 100, 0)
 
-        greeks = engine.compute_greeks(prices, s_grid, v_grid)
+        greeks = engine.compute_greeks(prices, s_grid, v_grid, time_grid=time_grid)
 
         assert "delta" in greeks
         assert "gamma" in greeks
