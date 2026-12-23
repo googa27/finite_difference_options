@@ -24,10 +24,10 @@ cyclonedx-bom==7.3.0
 cyclonedx-python-lib==11.11.0
 defusedxml==0.7.1
 distlib==0.4.3
-docutils==0.23
+docutils==0.23.1
 execnet==2.1.2
 fastapi==0.139.0
-filelock==4.2.6
+filelock==4.3.0
 findiff==0.13.1
 fonttools==4.63.0
 fqdn==1.5.1

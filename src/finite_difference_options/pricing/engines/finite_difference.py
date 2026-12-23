@@ -179,17 +179,8 @@ class PricingEngine:
         # Validate spot price is within grid range
         validate_spot_price(spot_price, result.spatial_grid)
 
-        # Find closest grid point to spot price
-        idx = np.searchsorted(result.spatial_grid, spot_price)
-        if idx >= len(result.spatial_grid):
-            idx = len(result.spatial_grid) - 1
-        elif idx > 0:
-            # Choose closer of the two adjacent points
-            if abs(result.spatial_grid[idx - 1] - spot_price) < abs(result.spatial_grid[idx] - spot_price):
-                idx = idx - 1
-
-        # Return value at t=0 (present time)
-        return result.values[-1, idx]
+        # The last row is t=0 (present time)
+        return float(np.interp(spot_price, result.spatial_grid, result.values[-1]))
 
 
 def create_default_pricing_engine() -> PricingEngine:
@@ -649,6 +640,9 @@ class CallableBondPDEModel(PDEModel):
             operator[index, index - 1] = -mu / (2.0 * h) + 0.5 * var / h**2
             operator[index, index] = -var / h**2 - rate_grid[index]
             operator[index, index + 1] = mu / (2.0 * h) + 0.5 * var / h**2
+        # Edge rows drop diffusion but keep drift that points into the grid, with its upwind stencil.
+        operator[0, :2] += max(drift[0], 0.0) / h * np.array([-1.0, 1.0])
+        operator[-1, -2:] += min(drift[-1], 0.0) / h * np.array([-1.0, 1.0])
         return operator
 
     def _event_taus_between(self, start_tau: float, end_tau: float, include_calls: bool) -> tuple[float, ...]:

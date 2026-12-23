@@ -60,8 +60,10 @@ class GreeksCalculator(ABC):
 class FDCalculator1D(GreeksCalculator):
     """Finite-difference Greeks calculator for one-dimensional processes.
 
-    Returns spatial Greeks with shape ``(n_s,)`` for Delta/Gamma and
-    ``(n_t, n_s)`` for Theta.
+    Prices are in calendar-time order (``prices[0]`` is the valuation date).
+    Returns spatial Greeks with shape ``(n_s,)`` for Delta/Gamma and, when
+    ``time_grid`` is given, the calendar Theta ``dV/dt`` with shape
+    ``(n_t, n_s)``.
     """
 
     def __init__(self) -> None:
@@ -82,15 +84,12 @@ class FDCalculator1D(GreeksCalculator):
 
         s_grid = grids[0]
 
-        # Create time grid if not provided
-        if time_grid is None:
-            # Assuming prices are shaped (time, asset)
-            time_grid = np.linspace(0, 1, prices.shape[0])  # Dummy time grid
-
         greeks: Dict[str, NDArray[np.float64]] = {}
         greeks["delta"] = self.delta(prices, s_grid)
         greeks["gamma"] = self.gamma(prices, s_grid)
-        greeks["theta"] = self.theta(prices, time_grid)
+        if time_grid is not None:
+            # ``theta`` differentiates in time to maturity; these prices are in calendar order.
+            greeks["theta"] = -self.theta(prices, time_grid)
 
         # For the test expectations, return spatial dimensions only for delta/gamma
         # and full shape for theta
@@ -120,7 +119,8 @@ class FDCalculator2D(GreeksCalculator):
     """Finite-difference Greeks calculator for two-dimensional processes.
 
     The implementation returns Delta/Gamma/Vega as first-time-step spatial
-    slices (``(n_x, n_y)``) and Theta on the full time grid.
+    slices (``(n_x, n_y)``) and, when ``time_grid`` is given, the calendar
+    Theta ``dV/dt`` on the full time grid. ``prices[0]`` is the valuation date.
     """
 
     def __init__(self) -> None:
@@ -141,20 +141,17 @@ class FDCalculator2D(GreeksCalculator):
 
         s_grid, v_grid = grids
 
-        # Create time grid if not provided
-        if time_grid is None:
-            time_grid = np.linspace(0, 1, prices.shape[0])  # Dummy time grid
-
         greeks: Dict[str, NDArray[np.float64]] = {}
         # For multi-dimensional Greeks, we compute with respect to the first dimension (asset price)
         greeks["delta"] = self.delta(prices, s_grid)
         greeks["gamma"] = self.gamma(prices, s_grid)
-        greeks["theta"] = self.theta(prices, time_grid)
+        if time_grid is not None:
+            # ``theta`` differentiates in time to maturity; these prices are in calendar order.
+            greeks["theta"] = -self.theta(prices, time_grid)
 
         # For 2D processes, we also compute Vega (sensitivity to volatility)
-        dv = v_grid[1] - v_grid[0] if len(v_grid) > 1 else 1.0
         if len(v_grid) > 1:
-            greeks["vega"] = np.gradient(prices, dv, axis=2)
+            greeks["vega"] = np.gradient(prices, v_grid, axis=2)
         else:
             greeks["vega"] = np.zeros_like(prices)
 

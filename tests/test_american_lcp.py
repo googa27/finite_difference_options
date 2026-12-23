@@ -20,6 +20,7 @@ from finite_difference_options.pricing import (
 from finite_difference_options.processes import create_black_scholes_process
 from finite_difference_options.processes.nonaffine import ConstantElasticityVariance
 from finite_difference_options.solvers import ProjectedSORLCP
+from finite_difference_options.validation.black_scholes_parity import black_scholes_call_oracle
 
 
 def _spot_index(grid: np.ndarray, spot: float = 100.0) -> int:
@@ -168,3 +169,43 @@ def test_lcp_iteration_limit_failure_is_explicit() -> None:
 
     with pytest.raises(ValidationError, match="American LCP solver did not converge"):
         engine.price_option(option, grid, time_grid=times)
+
+
+@pytest.mark.parametrize(
+    "exercise", [{"exercise_style": "american"}, {"exercise_style": "bermudan", "exercise_dates": (0.5, 1.0)}]
+)
+def test_call_without_dividends_keeps_time_value_at_the_truncated_upper_edge(exercise: dict[str, object]) -> None:
+    """Never exercised early without dividends, so the edge is ``Smax - K exp(-r tau)``, not ``Smax - K``."""
+    grid = np.linspace(0.0, 150.0, 151)
+    values = ProjectedSORLCP().solve_black_scholes(
+        spot_grid=grid,
+        payoff=np.maximum(grid - 100.0, 0.0),
+        time_grid=np.linspace(0.0, 1.0, 51),
+        strike=100.0,
+        option_type="call",
+        risk_free_rate=0.05,
+        dividend_yield=0.0,
+        volatility=0.2,
+        **exercise,
+    )
+
+    european = black_scholes_call_oracle(spot=140.0, strike=100.0, rate=0.05, sigma=0.2, maturity=1.0)
+    assert values[-1, 150] == pytest.approx(150.0 - 100.0 * np.exp(-0.05), abs=1e-10)
+    assert values[-1, 140] == pytest.approx(european, abs=0.05)
+
+
+def test_american_far_field_waits_for_the_best_exercise_time() -> None:
+    """For ``r > q > 0`` the deterministic exercise value peaks at an interior waiting time."""
+    grid = np.array([80.0, 100.0, 120.0, 140.0, 150.0])
+    _, upper = ProjectedSORLCP._boundary_values(
+        grid,
+        strike=100.0,
+        option_type="call",
+        risk_free_rate=0.10,
+        dividend_yield=0.05,
+        tau=10.0,
+        exercise_tau=np.linspace(0.0, 10.0, 10_001),
+    )
+
+    wait = np.log(0.10 * 100.0 / (0.05 * 150.0)) / (0.10 - 0.05)
+    assert upper == pytest.approx(150.0 * np.exp(-0.05 * wait) - 100.0 * np.exp(-0.10 * wait), rel=1e-7)

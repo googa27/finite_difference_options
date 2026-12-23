@@ -12,7 +12,7 @@ from numpy.typing import NDArray
 from finite_difference_options.exceptions import ValidationError
 
 if TYPE_CHECKING:  # pragma: no cover - runtime import only for typing
-    from finite_difference_options.processes import GeometricBrownianMotion
+    from finite_difference_options.processes import StochasticProcess
 
 
 @dataclass
@@ -26,11 +26,11 @@ class SpatialOperator:
     independently.
     """
 
-    model: "GeometricBrownianMotion"
+    model: "StochasticProcess"
     discount_rate: float | None = None
 
     def build(self, s: NDArray[np.float64]) -> fd.FinDiff:
-        """Return ``0.5 sigma^2 S^2 d2 + mu S d1 - r I`` on the grid."""
+        """Return ``0.5 a(S) d2 + b(S) d1 - r I`` with the model's covariance ``a`` and drift ``b``."""
 
         grid = np.asarray(s, dtype=float)
         if grid.ndim != 1 or len(grid) < 3:
@@ -38,12 +38,14 @@ class SpatialOperator:
         if not np.all(np.isfinite(grid)) or np.any(np.diff(grid) <= 0.0):
             raise ValidationError("SpatialOperator grid must be finite and strictly increasing")
         spacing = np.diff(grid)
-        ds = float(spacing[0])
-        d1 = fd.Diff(0, ds)
+        uniform = np.allclose(spacing, spacing[0], rtol=1e-10, atol=0.0)
+        d1 = fd.Diff(0, float(spacing[0]) if uniform else grid)
         d2 = d1**2
-        m = self.model
+        states = grid.reshape(-1, 1)
+        drift = self.model.drift(0.0, states)[:, 0]
+        variance = self.model.covariance(0.0, states)[:, 0, 0]
         discount = self._resolved_discount_rate()
-        return fd.Coef(0.5 * m.sigma**2 * grid**2) * d2 + fd.Coef(m.mu * grid) * d1 - discount * fd.Identity()
+        return fd.Coef(0.5 * variance) * d2 + fd.Coef(drift) * d1 - discount * fd.Identity()
 
     def _resolved_discount_rate(self) -> float:
         if self.discount_rate is not None:

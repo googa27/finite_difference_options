@@ -262,7 +262,7 @@ class TestUnifiedPricingEngine:
         for i, s in enumerate(s_grid):
             prices[:, i] = max(s - 100, 0)  # Call payoff
 
-        greeks = engine.compute_greeks(prices, s_grid)
+        greeks = engine.compute_greeks(prices, s_grid, time_grid=time_grid)
 
         assert "delta" in greeks
         assert "gamma" in greeks
@@ -288,7 +288,7 @@ class TestUnifiedPricingEngine:
             for j, _v in enumerate(v_grid):
                 prices[:, i, j] = max(s - 100, 0)
 
-        greeks = engine.compute_greeks(prices, s_grid, v_grid)
+        greeks = engine.compute_greeks(prices, s_grid, v_grid, time_grid=time_grid)
 
         assert "delta" in greeks
         assert "gamma" in greeks
@@ -400,8 +400,8 @@ class TestPricingEngineIntegration:
         s_idx = np.argmin(np.abs(s_grid - 100.0))
         option_price = prices[0, s_idx]  # At t=0
 
-        # Should be reasonable for ATM call
-        assert 5.0 <= option_price <= 15.0
+        # Black-Scholes value 4.6150; the 21-node log grid leaves a discretization error below 0.15
+        assert option_price == pytest.approx(4.6150, abs=0.15)
 
         # Compute Greeks
         greeks = engine.compute_greeks(prices, s_grid)
@@ -409,6 +409,22 @@ class TestPricingEngineIntegration:
         # Delta should be around 0.5 for ATM call
         delta_atm = greeks["delta"][s_idx]
         assert 0.3 <= delta_atm <= 0.7
+
+    @pytest.mark.parametrize(
+        ("option_type", "grid", "expected"),
+        [
+            ("put", np.linspace(60.0, 300.0, 241), 5.5735),
+            ("call", np.linspace(0.0, 150.0, 151), 10.4506),
+        ],
+    )
+    def test_truncated_grid_matches_black_scholes(self, option_type, grid, expected):
+        """Edges near the strike must follow the remaining maturity and the truncated spot."""
+        engine = create_unified_pricing_engine(create_black_scholes_process(0.05, 0.2))
+        option = UnifiedEuropeanOption(strike=100.0, maturity=1.0, option_type=option_type)
+
+        prices = engine.price_option(option, grid, time_grid=np.linspace(0.0, 1.0, 201))
+
+        assert np.interp(100.0, grid, prices[0]) == pytest.approx(expected, abs=0.01)
 
     def test_heston_call_pricing_integration(self):
         """Test complete Heston call pricing workflow."""

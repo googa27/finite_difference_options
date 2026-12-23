@@ -19,7 +19,8 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
 dependencies = [
-    "findiff>=0.12,<1",
+    # 0.14 widened second derivatives on uneven grids; the wider stencil is not monotone, so prices can go negative.
+    "findiff>=0.12,<0.14",
     "numpy>=2,<3",
     "pydantic>=2,<3",
     "scipy>=1.16,<2",

@@ -17,6 +17,7 @@ from finite_difference_options.boundary_conditions import (
 from finite_difference_options.exceptions import BoundaryConditionError
 from finite_difference_options.instruments.base import EuropeanCall, EuropeanPut
 from finite_difference_options.processes.affine import GeometricBrownianMotion
+from finite_difference_options.solvers.black_scholes import _boundary_values
 
 
 def _rhs_values(boundary_conditions):
@@ -102,3 +103,19 @@ def test_heston_boundary_specs_are_coordinate_and_model_aware() -> None:
     assert payload[3]["kind"] == "extrapolated"
     assert resolution.risk_free_rate == 0.05
     assert resolution.dividend_yield == 0.01
+
+
+def test_put_lower_boundary_subtracts_the_discounted_truncated_spot() -> None:
+    grid = np.linspace(80.0, 200.0, 5)
+    option = SimpleNamespace(option_type="put", strike=100.0, maturity=1.0)
+    expected = 100.0 * math.exp(-0.05) - 80.0 * math.exp(-0.02)
+
+    spot = BlackScholesBoundaryBuilder().resolve(grid, option, risk_free_rate=0.05, dividend_yield=0.02)
+    heston = HestonBoundaryBuilder().resolve(
+        np.log(grid), np.array([0.0, 0.04, 0.25]), option, risk_free_rate=0.05, dividend_yield=0.02
+    )
+    direct, _ = _boundary_values(
+        grid, strike=100.0, risk_free_rate=0.05, dividend_yield=0.02, tau=1.0, option_type="put"
+    )
+
+    assert_allclose([spot.specs[0].value, heston.specs[0].value, direct], expected, rtol=1e-12)

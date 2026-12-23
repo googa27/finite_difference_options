@@ -313,7 +313,7 @@ def _boundary_values(
 ) -> tuple[float, float]:
     if option_type == "call":
         return 0.0, float(max(grid[-1] * np.exp(-dividend_yield * tau) - strike * np.exp(-risk_free_rate * tau), 0.0))
-    return float(strike * np.exp(-risk_free_rate * tau)), 0.0
+    return float(max(strike * np.exp(-risk_free_rate * tau) - grid[0] * np.exp(-dividend_yield * tau), 0.0)), 0.0
 
 
 def _validate_spot_grid(spot_grid: Array) -> Array:

@@ -142,11 +142,9 @@ class FiniteDifferenceSolverAdapter(Solver):
             )
 
         generator = self._build_generator(spatial_grid, instrument)
-        boundary_conditions = self._build_boundary_conditions(spatial_grid, instrument)
-
         solution = self._solver.solve(
             generator=generator,
-            boundary_conditions=boundary_conditions,
+            boundary_conditions=lambda tau: self._build_boundary_conditions(spatial_grid, instrument, tau),
             initial_conditions=initial_condition,
             time_grid=time_grid,
         )
@@ -209,6 +207,7 @@ class FiniteDifferenceSolverAdapter(Solver):
         self,
         spatial_grid: NDArray[np.float64],
         instrument: UnifiedInstrument,
+        time_to_maturity: float,
     ) -> BoundaryConditions:
         if hasattr(instrument, "boundary_conditions"):
             candidate = instrument.boundary_conditions(spatial_grid)  # type: ignore[attr-defined]
@@ -219,7 +218,7 @@ class FiniteDifferenceSolverAdapter(Solver):
         return builder.build(
             spatial_grid,
             instrument,
-            time_to_maturity=getattr(instrument, "maturity", None),
+            time_to_maturity=time_to_maturity,
             risk_free_rate=self._risk_free_rate_for(instrument),
             dividend_yield=self._dividend_yield_for(instrument),
         )

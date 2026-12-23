@@ -331,7 +331,12 @@ class ADISolver:
         axis: int,
     ) -> Array:
         first, second = self._axis_first_second(u, grids[axis], axis=axis)
-        return 0.5 * covariance[..., axis, axis] * second + drift[..., axis] * first
+        operator = 0.5 * covariance[..., axis, axis] * second + drift[..., axis] * first
+        # Edge rows drop diffusion but keep drift that points into the grid, with its upwind stencil.
+        values, speed, result = (np.moveaxis(field, axis, 0) for field in (u, drift[..., axis], operator))
+        result[0] += np.maximum(speed[0], 0.0) * (values[1] - values[0]) / (grids[axis][1] - grids[axis][0])
+        result[-1] += np.minimum(speed[-1], 0.0) * (values[-1] - values[-2]) / (grids[axis][-1] - grids[axis][-2])
+        return operator
 
     def _mixed_operator(self, u: Array, covariance: Array, grids: tuple[AxisGrid, ...]) -> Array:
         result = np.zeros_like(u, dtype=float)
@@ -402,20 +407,15 @@ class ADISolver:
         self, drift_line: Array, covariance_line: Array, grid: AxisGrid, dt: float
     ) -> tuple[Array, Array, Array]:
         n = len(grid)
-        lower = np.zeros(n, dtype=float)
-        diag = np.ones(n, dtype=float)
-        upper = np.zeros(n, dtype=float)
+        lower, diag, upper = np.zeros(n), np.ones(n), np.zeros(n)
         for idx in range(1, n - 1):
-            wl1, wc1, wu1 = grid.local_derivative_weights(idx, order=1)
-            wl2, wc2, wu2 = grid.local_derivative_weights(idx, order=2)
-            diffusion = 0.5 * covariance_line[idx]
-            advection = drift_line[idx]
-            low_op = diffusion * wl2 + advection * wl1
-            diag_op = diffusion * wc2 + advection * wc1
-            high_op = diffusion * wu2 + advection * wu1
-            lower[idx] = -self.theta * dt * low_op
-            diag[idx] = 1.0 - self.theta * dt * diag_op
-            upper[idx] = -self.theta * dt * high_op
+            first = np.asarray(grid.local_derivative_weights(idx, order=1))
+            second = np.asarray(grid.local_derivative_weights(idx, order=2))
+            stencil = 0.5 * covariance_line[idx] * second + drift_line[idx] * first
+            lower[idx], diag[idx], upper[idx] = np.array([0.0, 1.0, 0.0]) - self.theta * dt * stencil
+        upper[0] = -self.theta * dt * max(drift_line[0], 0.0) / (grid[1] - grid[0])
+        lower[-1] = self.theta * dt * min(drift_line[-1], 0.0) / (grid[-1] - grid[-2])
+        diag[0], diag[-1] = 1.0 - upper[0], 1.0 - lower[-1]
         return lower, diag, upper
 
     def _line_system_key(

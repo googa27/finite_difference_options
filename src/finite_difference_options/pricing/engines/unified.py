@@ -231,12 +231,12 @@ class UnifiedPricingEngine:
         *grids : NDArray[np.float64]
             Spatial grids used for pricing.
         time_grid : NDArray[np.float64], optional
-            Calendar-time grid. If omitted, defaults to the default solver grid.
+            Calendar-time grid used for pricing. If omitted, ``theta`` is not returned.
 
         Returns
         -------
         Dict[str, NDArray[np.float64]]
-            Mapping with common Greeks ``delta``, ``gamma``, ``theta`` etc.
+            Mapping with common Greeks ``delta``, ``gamma``, ``theta`` (calendar ``dV/dt``) etc.
         """
         from ...greeks.base import GreeksCalculatorFactory
 

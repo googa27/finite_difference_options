@@ -122,6 +122,13 @@ def validation_run_benchmark(
     typer.echo(_dump_json({"status": bundle["evidence"]["status"], "benchmark_id": benchmark_id, "out": str(out)}))
 
 
+def _option_class(option_type: str) -> type[EuropeanCall] | type[EuropeanPut]:
+    classes = {"call": EuropeanCall, "put": EuropeanPut}
+    if option_type.lower() not in classes:
+        raise typer.BadParameter(f"option type must be 'Call' or 'Put', got {option_type!r}")
+    return classes[option_type.lower()]
+
+
 @app.command()
 def price(
     option_type: str = typer.Option("Call", help="Option type: 'Call' or 'Put'."),
@@ -141,11 +148,11 @@ def price(
 
     Notes
     -----
-    Greeks, when requested, are extracted from the model grid result using the
-    same index as the price output.
+    Greeks, when requested, are interpolated from the model grid result in the
+    same way as the price output.
     """
     model = GeometricBrownianMotion(mu=rate, sigma=sigma)
-    option_cls = EuropeanCall if option_type == "Call" else EuropeanPut
+    option_cls = _option_class(option_type)
     instrument = option_cls(strike=strike, maturity=maturity, model=model)
     pricer = OptionPricer(instrument=instrument)
     result = pricer.compute_grid(
@@ -156,13 +163,13 @@ def price(
     )
     s = result.s
     values = result.values
-    s_idx = int(np.searchsorted(s, s0))
-    price_at_s0 = float(values[-1, s_idx])
-    typer.echo(f"Price: {price_at_s0}")
+    if not s[0] <= s0 <= s[-1]:
+        raise typer.BadParameter(f"s0 must lie on the asset grid [{s[0]}, {s[-1]}], got {s0}")
+    typer.echo(f"Price: {float(np.interp(s0, s, values[-1]))}")
     if greeks and result.delta is not None and result.gamma is not None and result.theta is not None:
-        typer.echo(f"Delta: {float(result.delta[-1, s_idx])}")
-        typer.echo(f"Gamma: {float(result.gamma[-1, s_idx])}")
-        typer.echo(f"Theta: {float(result.theta[-1, s_idx])}")
+        typer.echo(f"Delta: {float(np.interp(s0, s, result.delta[-1]))}")
+        typer.echo(f"Gamma: {float(np.interp(s0, s, result.gamma[-1]))}")
+        typer.echo(f"Theta: {float(np.interp(s0, s, result.theta[-1]))}")
 
 
 @app.command()
@@ -186,7 +193,7 @@ def plot(
     without interactive display.
     """
     model = GeometricBrownianMotion(mu=rate, sigma=sigma)
-    option_cls = EuropeanCall if option_type == "Call" else EuropeanPut
+    option_cls = _option_class(option_type)
     instrument = option_cls(strike=strike, maturity=maturity, model=model)
     pricer = OptionPricer(instrument=instrument)
     res = pricer.compute_grid(
