@@ -205,3 +205,29 @@ def test_heston_fourier_oracle_is_stable_under_tighter_integration() -> None:
     assert coarse > 0.0
     assert_allclose(coarse, tight, rtol=0.0, atol=2e-4)
     assert_allclose(tight, 5.64422258051323, rtol=0.0, atol=1e-8)
+
+
+def test_heston_adi_keeps_variance_drift_at_the_zero_variance_edge() -> None:
+    """At v=0 only kappa*theta moves the variance; dropping it priced the edge as if v stayed at zero."""
+    process = create_standard_heston(r=0.03, kappa=1.5, theta=0.04, sigma=0.6, rho=-0.7)
+    engine = create_unified_pricing_engine(process)
+    option = create_unified_european_call(strike=100.0, maturity=1.0)
+    log_spot_grid = np.log(100.0) + np.linspace(-1.5, 1.5, 61)
+    variance_grid = np.linspace(0.0, 0.5, 51)
+
+    prices = engine.price_option(option, log_spot_grid, variance_grid, time_grid=np.linspace(0.0, 1.0, 81))[0, 30]
+
+    for variance, tolerance in ((1.0e-9, 0.35), (0.04, 0.15)):
+        case = HestonOracleCase(
+            spot=100.0,
+            strike=100.0,
+            maturity=1.0,
+            rate=0.03,
+            dividend_yield=0.0,
+            kappa=1.5,
+            theta=0.04,
+            vol_of_vol=0.6,
+            rho=-0.7,
+            variance=variance,
+        )
+        assert np.interp(variance, variance_grid, prices) == pytest.approx(heston_call_oracle(case), abs=tolerance)

@@ -263,3 +263,22 @@ def test_option_pricer_dispatches_callable_bond_price_grid() -> None:
     assert res.delta is None
     assert res.gamma is None
     assert res.theta is None
+
+
+@pytest.mark.parametrize("rate", [0.0, 0.05, 0.15])
+def test_zero_coupon_bond_matches_vasicek_up_to_the_rate_grid_edges(rate: float) -> None:
+    """Edge rows without drift priced the bond as if the edge rate never moved (100.0 instead of 85.4 at r=0)."""
+    kappa, theta, sigma, maturity = 0.5, 0.05, 0.01, 5.0
+    bond = CallableBondPDEModel(
+        face_value=100.0,
+        call_price=None,
+        market=Market(rate=0.05),
+        model=OrnsteinUhlenbeck(kappa=kappa, theta=theta, sigma=sigma),
+        _maturity=maturity,
+    )
+    result = OptionPricer(bond).compute_grid(s_max=0.15, s_steps=151, t_steps=201)
+
+    loading = (1.0 - np.exp(-kappa * maturity)) / kappa
+    log_a = (loading - maturity) * (theta - 0.5 * (sigma / kappa) ** 2) - (sigma * loading) ** 2 / (4.0 * kappa)
+    expected = 100.0 * np.exp(log_a - loading * rate)
+    assert np.interp(rate, result.s, result.values[-1]) == pytest.approx(expected, abs=5e-3)

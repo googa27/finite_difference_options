@@ -649,6 +649,9 @@ class CallableBondPDEModel(PDEModel):
             operator[index, index - 1] = -mu / (2.0 * h) + 0.5 * var / h**2
             operator[index, index] = -var / h**2 - rate_grid[index]
             operator[index, index + 1] = mu / (2.0 * h) + 0.5 * var / h**2
+        # Edge rows drop diffusion but keep drift that points into the grid, with its upwind stencil.
+        operator[0, :2] += max(drift[0], 0.0) / h * np.array([-1.0, 1.0])
+        operator[-1, -2:] += min(drift[-1], 0.0) / h * np.array([-1.0, 1.0])
         return operator
 
     def _event_taus_between(self, start_tau: float, end_tau: float, include_calls: bool) -> tuple[float, ...]:
