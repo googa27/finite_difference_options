@@ -102,9 +102,9 @@ class BlackScholesBoundaryBuilder:
             lower_expr = "V(0,tau)=0 for a vanilla call"
             upper_expr = "V(Smax,tau)=Smax*exp(-q*tau)-K*exp(-r*tau)"
         elif option_type == "put":
-            lower_value = strike * exp(-rate * tau)
+            lower_value = max(strike * exp(-rate * tau) - float(grid[0]) * exp(-carry * tau), 0.0)
             upper_value = 0.0
-            lower_expr = "V(0,tau)=K*exp(-r*tau) for a vanilla put"
+            lower_expr = "V(Smin,tau)=K*exp(-r*tau)-Smin*exp(-q*tau) for a vanilla put"
             upper_expr = "V(Smax,tau)=0 for a far-out-of-the-money put"
         else:  # pragma: no cover - _option_type already fails closed
             raise BoundaryConditionError(f"unsupported Black-Scholes option type {option_type!r}")
@@ -279,7 +279,8 @@ class HestonBoundaryBuilder:
         carry = BlackScholesBoundaryBuilder._dividend_yield(option, dividend_yield)
         s_max = float(np.exp(x[-1]))
 
-        lower_spot = 0.0 if option_type == "call" else strike * exp(-rate * tau)
+        s_min = float(np.exp(x[0]))
+        lower_spot = 0.0 if option_type == "call" else max(strike * exp(-rate * tau) - s_min * exp(-carry * tau), 0.0)
         upper_spot = max(s_max * exp(-carry * tau) - strike * exp(-rate * tau), 0.0) if option_type == "call" else 0.0
         return BoundaryResolution(
             risk_free_rate=rate,

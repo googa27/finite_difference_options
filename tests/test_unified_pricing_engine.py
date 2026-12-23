@@ -410,6 +410,22 @@ class TestPricingEngineIntegration:
         delta_atm = greeks["delta"][s_idx]
         assert 0.3 <= delta_atm <= 0.7
 
+    @pytest.mark.parametrize(
+        ("option_type", "grid", "expected"),
+        [
+            ("put", np.linspace(60.0, 300.0, 241), 5.5735),
+            ("call", np.linspace(0.0, 150.0, 151), 10.4506),
+        ],
+    )
+    def test_truncated_grid_matches_black_scholes(self, option_type, grid, expected):
+        """Edges near the strike must follow the remaining maturity and the truncated spot."""
+        engine = create_unified_pricing_engine(create_black_scholes_process(0.05, 0.2))
+        option = UnifiedEuropeanOption(strike=100.0, maturity=1.0, option_type=option_type)
+
+        prices = engine.price_option(option, grid, time_grid=np.linspace(0.0, 1.0, 201))
+
+        assert np.interp(100.0, grid, prices[0]) == pytest.approx(expected, abs=0.01)
+
     def test_heston_call_pricing_integration(self):
         """Test complete Heston call pricing workflow."""
         # Set up Heston parameters

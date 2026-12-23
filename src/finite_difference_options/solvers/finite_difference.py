@@ -6,6 +6,7 @@ Core PDE stepping primitives used by :mod:`finite_difference_options.solvers.bas
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import findiff as fd
@@ -332,8 +333,7 @@ class ProjectedSORLCP:
                 risk_free_rate=risk_free_rate,
                 dividend_yield=dividend_yield,
                 tau=float(tau_next),
-                exercise_allowed=exercise_allowed,
-                next_exercise_tau=self._next_future_exercise_tau(float(tau_next), exercise_tau),
+                exercise_tau=tau_grid if exercise_style == "american" else (0.0, *exercise_tau),
             )
             self._apply_dirichlet_rows(a_matrix, rhs, lower, upper)
             if exercise_allowed:
@@ -445,20 +445,16 @@ class ProjectedSORLCP:
         risk_free_rate: float,
         dividend_yield: float,
         tau: float,
-        exercise_allowed: bool,
-        next_exercise_tau: float,
+        exercise_tau: Sequence[float] | NDArray[np.float64],
     ) -> tuple[float, float]:
-        effective_tau = 0.0 if exercise_allowed else max(tau - next_exercise_tau, 0.0)
+        """Return the best discounted forward exercise value over the dates still ahead of ``tau``."""
+        dates = np.asarray(exercise_tau, dtype=np.float64)
+        waits = np.maximum(tau - dates[dates <= tau + 1.0e-10], 0.0)
+        spot = grid[0] if option_type == "put" else grid[-1]
+        forward = spot * np.exp(-dividend_yield * waits) - strike * np.exp(-risk_free_rate * waits)
         if option_type == "put":
-            lower = strike if exercise_allowed else strike * np.exp(-risk_free_rate * effective_tau)
-            return float(lower), 0.0
-        lower = 0.0
-        continuation = grid[-1] * np.exp(-dividend_yield * effective_tau) - strike * np.exp(
-            -risk_free_rate * effective_tau
-        )
-        intrinsic = grid[-1] - strike
-        upper = max(intrinsic, continuation, 0.0) if exercise_allowed else max(continuation, 0.0)
-        return lower, float(upper)
+            return float(max(np.max(-forward), 0.0)), 0.0
+        return 0.0, float(max(np.max(forward), 0.0))
 
     @staticmethod
     def _apply_dirichlet_rows(
@@ -523,11 +519,6 @@ class ProjectedSORLCP:
                 "Bermudan exercise_dates must align with time_grid nodes after maturity-date "
                 f"transformation; missing tau nodes: {formatted}"
             )
-
-    @staticmethod
-    def _next_future_exercise_tau(tau: float, exercise_tau: tuple[float, ...]) -> float:
-        candidates = (0.0, *exercise_tau)
-        return max(candidate for candidate in candidates if candidate <= tau + 1.0e-12)
 
     def _psor(
         self,
@@ -656,7 +647,7 @@ class PDESolver(ABC):
         self,
         *,
         generator: FinDiff,
-        boundary_conditions: BoundaryConditions,
+        boundary_conditions: BoundaryConditions | Callable[[float], BoundaryConditions],
         initial_conditions: NDArray[np.float64],
         time_grid: NDArray[np.float64],
     ) -> NDArray[np.float64]:
@@ -667,7 +658,7 @@ class PDESolver(ABC):
         generator
             Spatial differential operator from ``findiff``.
         boundary_conditions
-            Boundary condition container.
+            Boundary condition container, or a function of the time node being solved.
         initial_conditions
             Values at the first time slice.
         time_grid
@@ -693,7 +684,7 @@ class FiniteDifferenceSolver(PDESolver):
         self,
         *,
         generator: FinDiff,
-        boundary_conditions: BoundaryConditions,
+        boundary_conditions: BoundaryConditions | Callable[[float], BoundaryConditions],
         initial_conditions: NDArray[np.float64],
         time_grid: NDArray[np.float64],
     ) -> NDArray[np.float64]:
@@ -716,7 +707,8 @@ class FiniteDifferenceSolver(PDESolver):
 
         for i, dt in enumerate(time_steps):
             step_dt = float(dt)
-            values[i + 1] = self.time_stepper.step(values[i], generator, boundary_conditions, step_dt)
+            bc = boundary_conditions(float(time_nodes[i + 1])) if callable(boundary_conditions) else boundary_conditions
+            values[i + 1] = self.time_stepper.step(values[i], generator, bc, step_dt)
 
         self.last_step_schedule = tuple(getattr(self.time_stepper, "schedule", ()))
         return values
