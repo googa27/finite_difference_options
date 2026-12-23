@@ -81,7 +81,7 @@ def test_existing_direct_profiles_keep_positive_safe_bounds() -> None:
     # Preserve the canonical numerical dependency boundary exactly.
     assert metadata["project"]["requires-python"] == ">=3.12,<3.13"
     assert metadata["project"]["dependencies"] == [
-        "findiff>=0.12,<1",
+        "findiff>=0.12,<0.14",
         "numpy>=2,<3",
         "pydantic>=2,<3",
         "scipy>=1.16,<2",

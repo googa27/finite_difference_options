@@ -1,6 +1,6 @@
 # Runtime dependency ranges mirrored from pyproject.toml.
 # Prefer `python -m pip install .`; this file is for legacy workflows.
-findiff>=0.12,<1
+findiff>=0.12,<0.14
 numpy>=2,<3
 pydantic>=2,<3
 scipy>=1.16,<2
