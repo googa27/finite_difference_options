@@ -179,17 +179,8 @@ class PricingEngine:
         # Validate spot price is within grid range
         validate_spot_price(spot_price, result.spatial_grid)
 
-        # Find closest grid point to spot price
-        idx = np.searchsorted(result.spatial_grid, spot_price)
-        if idx >= len(result.spatial_grid):
-            idx = len(result.spatial_grid) - 1
-        elif idx > 0:
-            # Choose closer of the two adjacent points
-            if abs(result.spatial_grid[idx - 1] - spot_price) < abs(result.spatial_grid[idx] - spot_price):
-                idx = idx - 1
-
-        # Return value at t=0 (present time)
-        return result.values[-1, idx]
+        # The last row is t=0 (present time)
+        return float(np.interp(spot_price, result.spatial_grid, result.values[-1]))
 
 
 def create_default_pricing_engine() -> PricingEngine:
