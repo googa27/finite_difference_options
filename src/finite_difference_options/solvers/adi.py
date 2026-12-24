@@ -12,7 +12,9 @@ The semi-discrete operator convention is
 
 where each directional component ``A_i`` contains the drift and diagonal
 covariance term for one coordinate and ``A_mixed`` contains every off-diagonal
-covariance contribution exactly once.
+covariance contribution exactly once. ``time_grid`` holds increasing
+time-to-maturity nodes. Pass an :class:`AxisGrid` with ``coordinate_system="log"``
+for a log-price axis: its edge rows then take the value as linear in the price.
 """
 
 from __future__ import annotations
@@ -287,7 +289,7 @@ class ADISolver:
         if not np.all(np.isfinite(time_grid)):
             raise ValidationError("time_grid contains non-finite values")
         if not np.all(np.diff(time_grid) > 0.0):
-            raise ValidationError("time_grid must be strictly increasing in calendar time")
+            raise ValidationError("time_grid must be strictly increasing")
         return len(time_grid)
 
     def _validate_grids(self, grids: tuple[Array | AxisGrid, ...]) -> tuple[AxisGrid, ...]:
@@ -330,13 +332,29 @@ class ADISolver:
         *,
         axis: int,
     ) -> Array:
+        speed, variance = drift[..., axis], covariance[..., axis, axis]
         first, second = self._axis_first_second(u, grids[axis], axis=axis)
-        operator = 0.5 * covariance[..., axis, axis] * second + drift[..., axis] * first
-        # Edge rows drop diffusion but keep drift that points into the grid, with its upwind stencil.
-        values, speed, result = (np.moveaxis(field, axis, 0) for field in (u, drift[..., axis], operator))
-        result[0] += np.maximum(speed[0], 0.0) * (values[1] - values[0]) / (grids[axis][1] - grids[axis][0])
-        result[-1] += np.minimum(speed[-1], 0.0) * (values[-1] - values[-2]) / (grids[axis][-1] - grids[axis][-2])
+        operator = 0.5 * variance * second + speed * first
+        values, result, speed, variance = (np.moveaxis(field, axis, 0) for field in (u, operator, speed, variance))
+        lower, upper = self._edge_slopes(speed, variance, grids[axis])
+        result[0] += lower * (values[1] - values[0])
+        result[-1] += upper * (values[-1] - values[-2])
         return operator
+
+    @staticmethod
+    def _edge_slopes(drift: Array, variance: Array, grid: AxisGrid | Array) -> tuple[Array, Array]:
+        """Return what multiplies ``u[1] - u[0]`` and ``u[-1] - u[-2]`` in the two edge rows (axis 0 is the line).
+
+        On a log-price axis the value is taken as linear in the price at the edge. Then ``u_xx = u_x``, so
+        drift and diffusion combine into the signed slope ``drift + variance / 2``, and ``u_x`` is the
+        one-sided price difference. Other axes drop diffusion and keep only drift that points into the grid.
+        """
+        axis_grid = as_axis_grid(grid)
+        lower_gap, upper_gap = axis_grid[1] - axis_grid[0], axis_grid[-1] - axis_grid[-2]
+        if axis_grid.coordinate_system == "log":
+            slope = drift + 0.5 * variance
+            return slope[0] / np.expm1(lower_gap), -slope[-1] / np.expm1(-upper_gap)
+        return np.maximum(drift[0], 0.0) / lower_gap, np.minimum(drift[-1], 0.0) / upper_gap
 
     def _mixed_operator(self, u: Array, covariance: Array, grids: tuple[AxisGrid, ...]) -> Array:
         result = np.zeros_like(u, dtype=float)
@@ -413,8 +431,8 @@ class ADISolver:
             second = np.asarray(grid.local_derivative_weights(idx, order=2))
             stencil = 0.5 * covariance_line[idx] * second + drift_line[idx] * first
             lower[idx], diag[idx], upper[idx] = np.array([0.0, 1.0, 0.0]) - self.theta * dt * stencil
-        upper[0] = -self.theta * dt * max(drift_line[0], 0.0) / (grid[1] - grid[0])
-        lower[-1] = self.theta * dt * min(drift_line[-1], 0.0) / (grid[-1] - grid[-2])
+        lower_slope, upper_slope = self._edge_slopes(drift_line, covariance_line, grid)
+        upper[0], lower[-1] = -self.theta * dt * lower_slope, self.theta * dt * upper_slope
         diag[0], diag[-1] = 1.0 - upper[0], 1.0 - lower[-1]
         return lower, diag, upper
 
@@ -429,7 +447,8 @@ class ADISolver:
         covariance = np.ascontiguousarray(covariance_line, dtype=float)
         grid_values = np.ascontiguousarray(grid, dtype=float)
         return (
-            "adi_line_system_v1",
+            "adi_line_system_v2",
+            grid.coordinate_system,
             float(self.theta),
             float(dt),
             drift.shape,
@@ -438,20 +457,6 @@ class ADISolver:
             sha256(drift.tobytes()).hexdigest(),
             sha256(covariance.tobytes()).hexdigest(),
             sha256(grid_values.tobytes()).hexdigest(),
-        )
-
-    def _first_weights(self, hm: float, hp: float) -> tuple[float, float, float]:
-        return (
-            -hp / (hm * (hm + hp)),
-            (hp - hm) / (hm * hp),
-            hm / (hp * (hm + hp)),
-        )
-
-    def _second_weights(self, hm: float, hp: float) -> tuple[float, float, float]:
-        return (
-            2.0 / (hm * (hm + hp)),
-            -2.0 / (hm * hp),
-            2.0 / (hp * (hm + hp)),
         )
 
     def _axis_slices(self, axis: int, ndim: int, idx: int) -> tuple[tuple[Any, ...], tuple[Any, ...], tuple[Any, ...]]:
@@ -471,13 +476,6 @@ class ADISolver:
         values from an arbitrary epsilon clamp.
         """
         n = len(d)
-        if n <= 1:
-            if n == 1 and abs(b[0]) > self.tolerance:
-                return np.array([d[0] / b[0]])
-            if n == 1:
-                raise ValidationError("singular one-point tridiagonal system")
-            return d.copy()
-
         c_prime = np.zeros(n, dtype=float)
         d_prime = np.zeros(n, dtype=float)
         if abs(b[0]) <= self.tolerance:

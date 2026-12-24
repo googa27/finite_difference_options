@@ -1,7 +1,7 @@
 {
   "assets": {
     "black_scholes": {
-      "dark_pixel_ratio": 0.9748967149126406,
+      "dark_pixel_ratio": 0.9748964131741441,
       "dpi": [
         299.9994,
         299.9994
@@ -30,32 +30,32 @@
   "evidence": {
     "black_scholes": {
       "converged": true,
-      "delta_abs_error": 0.0008618817908638832,
-      "final_abs_error": 0.0001092933164004023,
-      "final_price": 0.10461512903825608,
+      "delta_abs_error": 0.0008620162349003424,
+      "final_abs_error": 0.00010928850500627196,
+      "final_price": 0.10461512422686195,
       "fixture_id": "public-synthetic.black-scholes-call.v0",
-      "gamma_abs_error": 0.005006001870237364,
+      "gamma_abs_error": 0.005009443288790605,
       "oracle_price": 0.10450583572185568,
       "route_id": "fd.black_scholes_1d.crank_nicolson",
       "rows": [
         {
-          "abs_error": 0.0015034724143622447,
+          "abs_error": 0.0015034864453780244,
           "oracle_price": 0.10450583572185568,
-          "price": 0.10300236330749343,
+          "price": 0.10300234927647765,
           "s_steps": 40,
           "t_steps": 40
         },
         {
-          "abs_error": 0.00024191966108828844,
+          "abs_error": 0.0002419133435103693,
           "oracle_price": 0.10450583572185568,
-          "price": 0.10474775538294397,
+          "price": 0.10474774906536605,
           "s_steps": 80,
           "t_steps": 120
         },
         {
-          "abs_error": 0.0001092933164004023,
+          "abs_error": 0.00010928850500627196,
           "oracle_price": 0.10450583572185568,
-          "price": 0.10461512903825608,
+          "price": 0.10461512422686195,
           "s_steps": 120,
           "t_steps": 200
         }
@@ -64,34 +64,34 @@
     },
     "pinares_proxy": {
       "converged": true,
-      "delta_abs_error": 8.842159257821391e-05,
-      "final_abs_error_uf": 0.3014449648889274,
-      "final_price_uf": 232.10093879082405,
+      "delta_abs_error": 8.843084761528397e-05,
+      "final_abs_error_uf": 0.3014438382159574,
+      "final_price_uf": 232.10093766415108,
       "fixture_id": "public-synthetic.pinares-fixed-price-proxy.v1",
-      "gamma_abs_error": 1.7468969201214594e-06,
+      "gamma_abs_error": 1.746968673482091e-06,
       "omission_note": null,
       "oracle_price_uf": 231.79949382593512,
       "price_abs_tolerance_uf": 1.0,
       "route_id": "fd.pinares_fixed_price_proxy.crank_nicolson",
       "rows": [
         {
-          "abs_error_uf": 0.9843755163362012,
+          "abs_error_uf": 0.9843731771980264,
           "oracle_price_uf": 231.79949382593512,
-          "price_uf": 232.78386934227132,
+          "price_uf": 232.78386700313314,
           "s_steps": 80,
           "t_steps": 80
         },
         {
-          "abs_error_uf": 0.682389007329481,
+          "abs_error_uf": 0.6823875639938706,
           "oracle_price_uf": 231.79949382593512,
-          "price_uf": 232.4818828332646,
+          "price_uf": 232.481881389929,
           "s_steps": 120,
           "t_steps": 160
         },
         {
-          "abs_error_uf": 0.3014449648889274,
+          "abs_error_uf": 0.3014438382159574,
           "oracle_price_uf": 231.79949382593512,
-          "price_uf": 232.10093879082405,
+          "price_uf": 232.10093766415108,
           "s_steps": 180,
           "t_steps": 240
         }

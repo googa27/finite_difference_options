@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
+from scipy.stats import norm
 
 from finite_difference_options.exceptions import ValidationError
 from finite_difference_options.pricing import (
@@ -144,6 +145,30 @@ def test_bermudan_schedule_must_align_with_time_grid_nodes() -> None:
 
     with pytest.raises(ValidationError, match="Bermudan exercise_dates must align"):
         engine.price_option(option, grid, time_grid=coarse_times)
+
+
+def test_bermudan_dates_are_calendar_dates_on_a_nonuniform_grid() -> None:
+    """One early date: the value is the discounted mean of max(K - S, European put) at that date."""
+    rate, sigma, strike, maturity, date = 0.05, 0.20, 100.0, 1.0, 0.8
+    times = np.unique(np.append(np.linspace(0.0, 1.0, 201) ** 2, date))
+    engine = create_unified_pricing_engine(create_black_scholes_process(mu=rate, sigma=sigma))
+    grid = np.linspace(0.0, 250.0, 251)
+
+    prices = engine.price_option(
+        create_unified_bermudan_put(strike, maturity, exercise_dates=(date,)), grid, time_grid=times
+    )
+
+    normal = np.linspace(-8.0, 8.0, 20_001)
+    spot = 100.0 * np.exp((rate - 0.5 * sigma**2) * date + sigma * np.sqrt(date) * normal)
+    tau = maturity - date
+    d1 = (np.log(spot / strike) + (rate + 0.5 * sigma**2) * tau) / (sigma * np.sqrt(tau))
+    held = strike * np.exp(-rate * tau) * norm.cdf(sigma * np.sqrt(tau) - d1) - spot * norm.cdf(-d1)
+    expected = np.exp(-rate * date) * np.trapezoid(np.maximum(strike - spot, held) * norm.pdf(normal), normal)
+    assert prices[0, 100] == pytest.approx(expected, abs=0.02)
+
+    coarse = np.array([0.0, 0.1, 0.2, 0.3, 0.5, 1.0])
+    with pytest.raises(ValidationError, match="Bermudan exercise_dates must align"):
+        engine.price_option(create_unified_bermudan_put(strike, maturity, (0.7,)), grid, time_grid=coarse)
 
 
 def test_non_gbm_process_fails_closed_for_american_lcp_route() -> None:

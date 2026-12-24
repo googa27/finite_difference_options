@@ -110,11 +110,12 @@ class UnifiedPricingEngine:
 
         initial_condition = self._build_initial_condition(instrument, *grids)
 
+        # Solvers march in time to maturity from zero, so convert the calendar nodes.
         solution = self.solver.solve(
             initial_condition,
             instrument,
             *grids,
-            time_grid=time_grid,
+            time_grid=time_grid[-1] - time_grid[::-1],
         )
 
         return solution

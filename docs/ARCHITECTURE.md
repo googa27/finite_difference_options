@@ -406,7 +406,7 @@ Optimization order:
 1. Establish manufactured/analytical correctness and observed order.
 2. Profile grid/operator construction, boundary application, factorization, solve/ADI substeps, Greeks and serialization.
 3. Remove repeated construction, dense conversion and unnecessary histories.
-4. Reuse operators/factorizations with complete cache keys. The validated public 1D cache key includes grid bytes, dtype, coefficients, theta and time step; ADI line-system cache keys include directional grid, drift/covariance line, theta and time step, and both report hit/miss/reuse diagnostics.
+4. Reuse operators/factorizations with complete cache keys. The validated public 1D cache key includes grid bytes, dtype, coefficients, theta and time step; ADI line-system cache keys include directional grid, axis type, drift/covariance line, theta and time step, and both report hit/miss/reuse diagnostics.
 5. Compare stencil, linear-solver and ADI policies at equal error.
 6. Establish noise-aware regression budgets.
 

@@ -8,6 +8,7 @@ underlying numerical implementations for finite differences and ADI.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Optional
 
 import numpy as np
@@ -15,6 +16,7 @@ from findiff import BoundaryConditions, FinDiff
 from numpy.typing import NDArray
 
 from ..boundary_conditions import BlackScholesBoundaryBuilder
+from ..grids import as_axis_grid
 from ..instruments.operators import SpatialOperator
 from ..processes.affine import GeometricBrownianMotion
 from ..processes.base import StochasticProcess
@@ -60,12 +62,14 @@ class Solver(ABC):
         *grids : NDArray[np.float64]
             Spatial grids for each dimension.
         time_grid : NDArray[np.float64], optional
-            Time grid for evolution.
+            Increasing time-to-maturity nodes, starting at zero. For calendar nodes ``t`` pass
+            ``maturity - t[::-1]``, as :class:`UnifiedPricingEngine` does.
 
         Returns
         -------
         NDArray[np.float64]
-            Solution on the spatial grid.
+            Solution on the spatial grid, ordered from valuation to maturity: row ``i`` has
+            time to maturity ``time_grid[-1 - i]``.
         """
         ...
 
@@ -210,7 +214,7 @@ class FiniteDifferenceSolverAdapter(Solver):
         time_to_maturity: float,
     ) -> BoundaryConditions:
         if hasattr(instrument, "boundary_conditions"):
-            candidate = instrument.boundary_conditions(spatial_grid)  # type: ignore[attr-defined]
+            candidate = instrument.boundary_conditions(spatial_grid, time_to_maturity)  # type: ignore[attr-defined]
             if isinstance(candidate, BoundaryConditions):
                 return candidate
 
@@ -296,6 +300,13 @@ class ADISolverWrapper(Solver):
             raise ValidationError(f"Expected {dimension} grids for ADI solve, got {len(grids)}")
 
         drift, covariance, reaction = self._build_process_coefficients(float(time_grid[-1]), grids)
+        # The solver closes log-price edges differently, so the axis type travels with the grid.
+        axes = tuple(
+            replace(as_axis_grid(grid, name=factor.name), coordinate_system="log")
+            if factor.coordinate == "log_spot"
+            else grid
+            for grid, factor in zip(grids, self._process.factor_metadata(), strict=True)
+        )
 
         if dimension == 2:
             return self._adi_solver.solve_2d(
@@ -303,7 +314,7 @@ class ADISolverWrapper(Solver):
                 drift=drift,
                 covariance=covariance,
                 time_grid=time_grid,
-                spatial_grids=grids,
+                spatial_grids=axes,
                 reaction=reaction,
             )
 
@@ -312,7 +323,7 @@ class ADISolverWrapper(Solver):
             drift=drift,
             covariance=covariance,
             time_grid=time_grid,
-            spatial_grids=grids,
+            spatial_grids=axes,
             reaction=reaction,
         )
 

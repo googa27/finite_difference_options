@@ -662,7 +662,7 @@ class PDESolver(ABC):
         initial_conditions
             Values at the first time slice.
         time_grid
-            Monotone time grid in calendar time.
+            Increasing time nodes, counted from the initial condition (time to maturity for prices).
         """
 
 

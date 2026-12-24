@@ -70,13 +70,22 @@ One-dimensional routes use theta-family stepping for the semidiscrete operator `
 
 Important named cases are explicit Euler (theta equal to zero), backward Euler (theta equal to one) and Crank-Nicolson (theta equal to one half). Time-dependent coefficients or boundaries require a declared reassembly/reuse policy. Rannacher smoothing is represented as a startup sequence of backward-Euler half-steps before returning to the requested theta scheme; it is not an undocumented Boolean tweak.
 
+Solvers march forward in time to maturity `tau = T - t`, starting from the payoff. `UnifiedPricingEngine.price_option` takes calendar nodes `t`, converts them to `T - t[::-1]` for every route, and returns row `i` at calendar time `t[i]`. The grid may be nonuniform, and Bermudan exercise dates are calendar dates that must be nodes of it. A direct call to a solver takes the time-to-maturity nodes themselves.
+
 ## Boundary algebra
 
 Boundary conditions are typed records over identified boundary sets. The public native boundary builder currently supports Dirichlet facets, selected Neumann/second-derivative/degenerate/extrapolated typed records where exposed by route-specific resolvers, and route-specific asymptotic schedules. Robin conditions are part of the general mathematical boundary form, but they are not a native typed public boundary kind or builder capability in this release; a route requiring Robin data must fail closed or provide its own explicitly validated adapter rather than relying on an advertised core Robin implementation. Boundary rows are owned by boundary algebra, not by accidental stencil truncation. Corners, transformed coordinates and time-dependent boundary values require explicit validation.
 
+Black-Scholes edge values are evaluated at the time to maturity of each step in the unified, legacy (`BlackScholesPDE`, `PricingEngine`, `OptionPricer`) and CLI routes. They are still far-field approximations: a grid edge close to the strike leaves a truncation error.
+
 ## ADI and multidimensional routes
 
 An ADI route declares dimension, directional/mixed operator split, variant, theta parameters, coefficient dependence, boundary order, linear solvers, stability assumptions and diagnostics. A process dimension by itself is not sufficient to select ADI. Heston routes use executable state `(log_spot, variance)`; the variance state is not a second tradable basket leg.
+
+When no boundary condition is supplied, the edge rows of an ADI axis have no second derivative, and the axis type decides what replaces it:
+
+- On a log-price axis (`AxisGrid.coordinate_system == "log"`) the value is taken as linear in the price. Then `u_xx = u_x`, the row uses the signed slope `b + a/2` for drift `b` and variance `a`, and `u_x` is the one-sided price difference `S_edge (u_edge - u_next) / (S_edge - S_next)`. For Heston the slope is `r - q`. The value keeps an error where it is still curved in the price at the edge, so high variance or a long maturity needs a wide grid.
+- On any other axis diffusion is dropped and only drift that points into the grid is kept, with its upwind difference. At zero variance this is the exact degenerate equation.
 
 ## Obstacles and exercise
 
