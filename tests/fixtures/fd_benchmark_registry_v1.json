@@ -491,11 +491,11 @@
         "max_s_steps": 121,
         "max_t_steps": 81
       },
-      "route_id": "fd.black_scholes_1d.projected_sor_lcp",
+      "route_id": "fd.black_scholes_1d.policy_iteration_lcp",
       "runner": "american_lcp",
       "state_convention": "spot S, calendar-time output, forward tau internal march with obstacle projection",
       "status": "validated",
-      "time_schedule": "implicit theta LCP step with projected SOR warm-started from previous tau level",
+      "time_schedule": "implicit theta LCP step with policy iteration started from previous tau level",
       "title": "Black-Scholes American/Bermudan obstacle LCP complementarity evidence",
       "tolerances": [
         {

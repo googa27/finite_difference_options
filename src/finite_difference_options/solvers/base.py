@@ -24,11 +24,10 @@ from finite_difference_options.exceptions import ValidationError
 
 from .finite_difference import (
     FiniteDifferenceSolver,
-    LCPDiagnostics,
-    ProjectedSORLCP,
     ThetaMethod,
     TimeStepper,
 )
+from .policy_iteration import LCPDiagnostics, PolicyIterationLCP
 
 if TYPE_CHECKING:
     from ..pricing.instruments.base import UnifiedInstrument
@@ -111,7 +110,6 @@ class FiniteDifferenceSolverAdapter(Solver):
             exercise_style="european",
             levels=(),
             tolerance=0.0,
-            relaxation=0.0,
             max_iterations=0,
         )
 
@@ -172,10 +170,9 @@ class FiniteDifferenceSolverAdapter(Solver):
                 "American/Bermudan LCP route currently supports only one-factor Black-Scholes/GBM processes"
             )
         exercise_dates = tuple(float(x) for x in getattr(instrument, "exercise_dates", ()))
-        lcp_solver = ProjectedSORLCP(
+        lcp_solver = PolicyIterationLCP(
             tolerance=float(getattr(instrument, "lcp_tolerance", 1.0e-8)),
             max_iterations=int(getattr(instrument, "lcp_max_iterations", 10_000)),
-            relaxation=float(getattr(instrument, "lcp_relaxation", 1.2)),
         )
         try:
             tau_solution = lcp_solver.solve_black_scholes(

@@ -23,7 +23,7 @@ The repository may implement the Haircut Engine solver contract through a thin p
 |---|---|---|
 | FD core | Grids, stencils/operators, boundaries and time stepping | PDP ingestion or Haircut business logic |
 | Multidimensional methods | ADI splitting, mixed derivatives and validated covariance/operator construction | Placeholder drift/covariance or dimension-only model selection |
-| Obstacles | LCP/PSOR/policy iteration when validated | Hidden product-specific exercise policy |
+| Obstacles | LCP by policy iteration | Hidden product-specific exercise policy |
 | Sensitivities | Grid-consistent values, Greeks and error diagnostics | Portfolio aggregation or regulatory reporting policy |
 | Validation | Manufactured, analytical and convergence evidence | Production finite-element ownership |
 | Integration | Thin versioned backend adapter and capability manifest | Imports from Haircut domain/application modules |
@@ -90,7 +90,7 @@ Dummy arrays, hard-coded variances and dimension-only routing are prohibited. Ea
 
 ### FR-FD-008 — Obstacles and free boundaries
 
-American or optimal-stopping routes use explicit obstacle/LCP contracts and validated methods such as PSOR or policy iteration. Results include complementarity residual, iteration count, stopping criterion and exercise-boundary diagnostics. Clipping a European solution is not a validated LCP route. Issue #66 makes the 1D Black-Scholes/GBM vanilla American/Bermudan route executable with projected SOR and complementarity diagnostics; multidimensional American exercise remains gated by separate ADI-compatible evidence.
+American or optimal-stopping routes use explicit obstacle/LCP contracts and the validated policy iteration. Results include complementarity residual, iteration count, stopping criterion and exercise-boundary diagnostics. Clipping a European solution is not a validated LCP route. Issue #66 makes the 1D Black-Scholes/GBM vanilla American/Bermudan route executable with policy iteration and complementarity diagnostics; multidimensional American exercise remains gated by separate ADI-compatible evidence.
 
 Issue #63 makes this prohibition executable for callable fixed-rate bonds: Bermudan issuer exercise is represented by explicit cash-flow and pre-maturity call-schedule events in backward induction over a one-factor short-rate state, using the model drift/covariance and configured θ-stepper between events. Same-date coupons stay outside the exercise cap, first future coupons remain full contractual coupons after settlement, coupon-date clean calls are treated ex-coupon, and settlement time shortens the valuation horizon. Callable-bond exercise remains an experimental reference route; continuous vanilla equity exercise is separately validated only for the 1D Black-Scholes/GBM obstacle route in #66.
 

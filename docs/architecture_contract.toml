@@ -191,6 +191,13 @@ public_imports = ["finite_difference_options.solvers.finite_difference"]
 forbidden_legacy_modules = []
 compatibility_shims = []
 
+[[canonical_capabilities]]
+name = "american-lcp-policy-iteration"
+canonical_modules = ["src/finite_difference_options/solvers/policy_iteration.py"]
+public_imports = ["finite_difference_options.solvers"]
+forbidden_legacy_modules = []
+compatibility_shims = []
+
 # Private extracted modules must not depend backwards on their public orchestrators.
 [[import_rules]]
 source = "src/finite_difference_options/integrations/_compiled_pde_contracts.py"

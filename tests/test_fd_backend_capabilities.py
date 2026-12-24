@@ -54,7 +54,7 @@ def test_default_manifest_declares_fd_support_with_diagnosed_american_lcp_withou
     assert "exercise_boundary" in manifest.outputs
     assert "jump_integral" not in manifest.pde_terms
     assert "rannacher" in manifest.stability_controls
-    assert "policy_iteration_lcp" not in manifest.stability_controls
+    assert "policy_iteration_lcp" in manifest.stability_controls
     assert {"measure", "numeraire", "units", "valuation_date", "maturity_date"} <= set(manifest.required_conventions)
     assert manifest.feature_support["pinares_fixed_price_proxy"] == "validated"
     assert manifest.feature_support["obstacle_lcp"] == "validated"
@@ -89,22 +89,20 @@ def test_american_lcp_capability_is_gated_to_one_dimensional_black_scholes_route
     )
 
 
-def test_policy_iteration_lcp_control_fails_closed_until_implemented() -> None:
+def test_only_the_implemented_lcp_method_is_an_accepted_control() -> None:
     payload = _supported_payload()
     solver_plan = dict(payload["solver_plan"])  # type: ignore[arg-type]
-    payload["solver_plan"] = {
-        **solver_plan,
-        "stability_controls": ["policy_iteration_lcp"],
-    }
-    request = FDRouteRequest.from_quant_problem_spec(payload)
 
-    diagnostics = diagnose_unsupported_route(request)
+    def rejected(control: str) -> list[str]:
+        payload["solver_plan"] = {**solver_plan, "stability_controls": [control]}
+        return [
+            diagnostic.value
+            for diagnostic in diagnose_unsupported_route(FDRouteRequest.from_quant_problem_spec(payload))
+            if diagnostic.reason == UnsupportedReason.UNSUPPORTED_STABILITY_CONTROL
+        ]
 
-    assert any(
-        diagnostic.reason == UnsupportedReason.UNSUPPORTED_STABILITY_CONTROL
-        and diagnostic.value == "policy_iteration_lcp"
-        for diagnostic in diagnostics
-    )
+    assert rejected("policy_iteration_lcp") == []
+    assert rejected("projected_sor_lcp") == ["projected_sor_lcp"]
 
 
 def test_quant_problem_spec_mapping_preserves_conventions_and_outputs() -> None:

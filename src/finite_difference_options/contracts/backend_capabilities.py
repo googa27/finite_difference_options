@@ -223,8 +223,7 @@ DEFAULT_FD_CAPABILITY_MANIFEST = FDCapabilityManifest(
         "crank_nicolson",
         "rannacher",
         "explicit_euler",
-        "adi_psor",
-        "projected_sor_lcp",
+        "policy_iteration_lcp",
     ),
     required_conventions=(
         "measure",
