@@ -49,9 +49,7 @@ def test_edge_rows_depend_on_the_axis_type() -> None:
     assert_allclose(on_plain_axis[0], 0.02 * 30.0 / np.log(80.0 / 50.0))
     assert_allclose(on_plain_axis[-1], 0.0)
 
-    lines = [
-        solver._cached_line_system(drift[:, 0, 0], covariance[:, 0, 0, 0], grid, 0.1) for grid in (log_grid, nodes)
-    ]
+    lines = [solver._line_systems(drift[:, 0, 0], covariance[:, 0, 0, 0], grid, 0.1) for grid in (log_grid, nodes)]
     for (lower, diag, upper), operator in zip(lines, (on_log_axis, on_plain_axis), strict=True):
         matrix = np.diag(diag) + np.diag(lower[1:], -1) + np.diag(upper[:-1], 1)
         value = price[:, 0] - 100.0
@@ -145,42 +143,6 @@ def test_adi_source_term_is_applied_once_per_step_without_reaction() -> None:
     assert_allclose(result[-1], initial)
     assert_allclose(result[0], np.full_like(initial, 0.6), atol=1e-14)
     assert solver.last_diagnostics["source_treatment"] == "explicit_predictor_once"
-
-
-def test_adi_line_system_cache_reuses_identical_directional_systems() -> None:
-    solver = ADISolver(theta=0.5)
-    x_grid = np.array([0.0, 0.5, 1.0, 1.5])
-    y_grid = np.array([0.0, 1.0, 2.0])
-    initial = np.ones((4, 3), dtype=float)
-    drift = np.zeros((4, 3, 2), dtype=float)
-    drift[..., 0] = 0.1
-    drift[..., 1] = 0.2
-    covariance = np.zeros((4, 3, 2, 2), dtype=float)
-    covariance[..., 0, 0] = 0.3
-    covariance[..., 1, 1] = 0.4
-    time_grid = np.array([0.0, 0.1])
-
-    first = solver.solve_2d(
-        initial_condition=initial,
-        drift=drift,
-        covariance=covariance,
-        time_grid=time_grid,
-        spatial_grids=(x_grid, y_grid),
-    )
-    cache_after_first = dict(solver.last_diagnostics["operator_cache"])
-    second = solver.solve_2d(
-        initial_condition=initial,
-        drift=drift,
-        covariance=covariance,
-        time_grid=time_grid,
-        spatial_grids=(x_grid, y_grid),
-    )
-
-    assert_allclose(second, first)
-    assert cache_after_first["misses"] == 2
-    assert cache_after_first["hits"] >= 5
-    assert solver.last_diagnostics["operator_cache"]["misses"] == 2
-    assert solver.last_diagnostics["operator_cache"]["hits"] > cache_after_first["hits"]
 
 
 def test_adi_3d_reaction_source_and_calendar_layout() -> None:

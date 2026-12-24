@@ -20,7 +20,6 @@ for a log-price axis: its edge rows then take the value as linear in the price.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from hashlib import sha256
 from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
@@ -28,6 +27,7 @@ from numpy.typing import NDArray
 
 from finite_difference_options.exceptions import ValidationError
 from finite_difference_options.grids import AxisGrid, as_axis_grid
+from finite_difference_options.solvers._tridiagonal import TridiagonalLU
 
 Array = NDArray[np.float64]
 
@@ -41,36 +41,17 @@ class ADISolver:
     theta
         Douglas implicitness parameter. ``0.5`` is the standard directional
         correction used by the repository's experimental ADI route.
-    max_iterations
-        Reserved for future iterative ADI/LCP variants; validated here so the
-        public constructor remains fail-closed.
-    tolerance
-        Linear-pivot tolerance for direct tridiagonal line solves.
     scheme
         Currently only ``"douglas"`` is implemented and advertised.
     """
 
     theta: float = 0.5
-    max_iterations: int = 1000
-    tolerance: float = 1e-8
     scheme: str = "douglas"
-    enable_operator_cache: bool = True
     last_diagnostics: dict[str, Any] = field(default_factory=dict, init=False)
-    _line_system_cache: dict[tuple[object, ...], tuple[Array, Array, Array]] = field(
-        default_factory=dict,
-        init=False,
-        repr=False,
-    )
-    _line_cache_hits: int = field(default=0, init=False)
-    _line_cache_misses: int = field(default=0, init=False)
 
     def __post_init__(self) -> None:
         if not 0.0 <= self.theta <= 1.0:
             raise ValidationError(f"theta must be between 0 and 1, got {self.theta}")
-        if self.max_iterations <= 0:
-            raise ValidationError(f"max_iterations must be positive, got {self.max_iterations}")
-        if self.tolerance <= 0:
-            raise ValidationError(f"tolerance must be positive, got {self.tolerance}")
         if self.scheme != "douglas":
             raise ValidationError(f"unsupported ADI scheme {self.scheme!r}; only 'douglas' is implemented")
 
@@ -391,73 +372,26 @@ class ADISolver:
         *,
         axis: int,
     ) -> Array:
-        result = rhs.copy()
-        other_axes = [range(size) for dim, size in enumerate(rhs.shape) if dim != axis]
-        for fixed_indices in np.ndindex(*(len(axis_values) for axis_values in other_axes)):
-            line_selector: list[Any] = [slice(None)] * rhs.ndim
-            fixed_iter = iter(fixed_indices)
-            for dim in range(rhs.ndim):
-                if dim != axis:
-                    line_selector[dim] = next(fixed_iter)
-            selector = tuple(line_selector)
-            drift_line = drift[selector + (axis,)]
-            covariance_line = covariance[selector + (axis, axis)]
-            lower, diag, upper = self._cached_line_system(drift_line, covariance_line, grids[axis], dt)
-            result[selector] = self._solve_tridiagonal(lower, diag, upper, rhs[selector])
-        return result
-
-    def _cached_line_system(
-        self, drift_line: Array, covariance_line: Array, grid: AxisGrid, dt: float
-    ) -> tuple[Array, Array, Array]:
-        if not self.enable_operator_cache:
-            return self._line_system(drift_line, covariance_line, grid, dt)
-        key = self._line_system_key(drift_line, covariance_line, grid, dt)
-        cached = self._line_system_cache.get(key)
-        if cached is not None:
-            self._line_cache_hits += 1
-            return cached
-        self._line_cache_misses += 1
-        system = self._line_system(drift_line, covariance_line, grid, dt)
-        self._line_system_cache[key] = system
-        return system
-
-    def _line_system(
-        self, drift_line: Array, covariance_line: Array, grid: AxisGrid, dt: float
-    ) -> tuple[Array, Array, Array]:
-        n = len(grid)
-        lower, diag, upper = np.zeros(n), np.ones(n), np.zeros(n)
-        for idx in range(1, n - 1):
-            first = np.asarray(grid.local_derivative_weights(idx, order=1))
-            second = np.asarray(grid.local_derivative_weights(idx, order=2))
-            stencil = 0.5 * covariance_line[idx] * second + drift_line[idx] * first
-            lower[idx], diag[idx], upper[idx] = np.array([0.0, 1.0, 0.0]) - self.theta * dt * stencil
-        lower_slope, upper_slope = self._edge_slopes(drift_line, covariance_line, grid)
-        upper[0], lower[-1] = -self.theta * dt * lower_slope, self.theta * dt * upper_slope
-        diag[0], diag[-1] = 1.0 - upper[0], 1.0 - lower[-1]
-        return lower, diag, upper
-
-    def _line_system_key(
-        self,
-        drift_line: Array,
-        covariance_line: Array,
-        grid: AxisGrid,
-        dt: float,
-    ) -> tuple[object, ...]:
-        drift = np.ascontiguousarray(drift_line, dtype=float)
-        covariance = np.ascontiguousarray(covariance_line, dtype=float)
-        grid_values = np.ascontiguousarray(grid, dtype=float)
-        return (
-            "adi_line_system_v2",
-            grid.coordinate_system,
-            float(self.theta),
-            float(dt),
-            drift.shape,
-            covariance.shape,
-            grid_values.shape,
-            sha256(drift.tobytes()).hexdigest(),
-            sha256(covariance.tobytes()).hexdigest(),
-            sha256(grid_values.tobytes()).hexdigest(),
+        lower, diag, upper = self._line_systems(
+            np.moveaxis(drift[..., axis], axis, -1), np.moveaxis(covariance[..., axis, axis], axis, -1), grids[axis], dt
         )
+        lines = np.moveaxis(rhs, axis, -1)
+        # The outer couplings of each line are zero, so all lines together are one tridiagonal system.
+        solved = TridiagonalLU.factor(lower.ravel(), diag.ravel(), upper.ravel()).solve(lines.ravel())
+        return np.moveaxis(solved.reshape(lines.shape), -1, axis)
+
+    def _line_systems(self, drift: Array, variance: Array, grid: AxisGrid, dt: float) -> tuple[Array, Array, Array]:
+        """Return the row-aligned bands of ``I - theta dt L`` with the line along the last axis."""
+        lower, diag, upper = np.zeros_like(drift), np.ones_like(drift), np.zeros_like(drift)
+        for idx in range(1, len(grid) - 1):
+            first = grid.local_derivative_weights(idx, order=1)
+            second = grid.local_derivative_weights(idx, order=2)
+            for band, w1, w2 in zip((lower, diag, upper), first, second, strict=True):
+                band[..., idx] -= self.theta * dt * (0.5 * variance[..., idx] * w2 + drift[..., idx] * w1)
+        lower_slope, upper_slope = self._edge_slopes(np.moveaxis(drift, -1, 0), np.moveaxis(variance, -1, 0), grid)
+        upper[..., 0], lower[..., -1] = -self.theta * dt * lower_slope, self.theta * dt * upper_slope
+        diag[..., 0], diag[..., -1] = 1.0 - upper[..., 0], 1.0 - lower[..., -1]
+        return lower, diag, upper
 
     def _axis_slices(self, axis: int, ndim: int, idx: int) -> tuple[tuple[Any, ...], tuple[Any, ...], tuple[Any, ...]]:
         lower: list[Any] = [slice(None)] * ndim
@@ -467,35 +401,6 @@ class ADISolver:
         center[axis] = idx
         upper[axis] = idx + 1
         return tuple(lower), tuple(center), tuple(upper)
-
-    def _solve_tridiagonal(self, a: Array, b: Array, c: Array, d: Array) -> Array:
-        """Solve a tridiagonal system using the Thomas algorithm.
-
-        Solves ``a[i] * x[i-1] + b[i] * x[i] + c[i] * x[i+1] = d[i]`` and
-        fails closed on near-singular pivots instead of returning plausible
-        values from an arbitrary epsilon clamp.
-        """
-        n = len(d)
-        c_prime = np.zeros(n, dtype=float)
-        d_prime = np.zeros(n, dtype=float)
-        if abs(b[0]) <= self.tolerance:
-            raise ValidationError("singular tridiagonal pivot at row 0")
-        c_prime[0] = c[0] / b[0]
-        d_prime[0] = d[0] / b[0]
-
-        for idx in range(1, n):
-            denom = b[idx] - a[idx] * c_prime[idx - 1]
-            if abs(denom) <= self.tolerance:
-                raise ValidationError(f"singular tridiagonal pivot at row {idx}")
-            if idx < n - 1:
-                c_prime[idx] = c[idx] / denom
-            d_prime[idx] = (d[idx] - a[idx] * d_prime[idx - 1]) / denom
-
-        x = np.zeros(n, dtype=float)
-        x[-1] = d_prime[-1]
-        for idx in range(n - 2, -1, -1):
-            x[idx] = d_prime[idx] - c_prime[idx] * x[idx + 1]
-        return x
 
     def _apply_boundary_conditions_2d(
         self,
@@ -609,13 +514,6 @@ class ADISolver:
             "source_treatment": "explicit_predictor_once",
             "positivity_floor": positivity_floor,
             "boundary_treatment": "payoff_predictor_and_each_directional_substep",
-            "operator_cache": {
-                "enabled": self.enable_operator_cache,
-                "entries": len(self._line_system_cache),
-                "hits": self._line_cache_hits,
-                "misses": self._line_cache_misses,
-                "reuse_count": self._line_cache_hits,
-            },
         }
 
 
