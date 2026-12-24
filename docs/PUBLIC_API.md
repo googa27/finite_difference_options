@@ -294,20 +294,6 @@ The `compiled_pde_adapter` public module retains its existing imports and signat
 - `create_sabr_model`
 <!-- public-api:finite_difference_options.processes:end -->
 
-### `finite_difference_options.risk`
-
-<!-- public-api:finite_difference_options.risk:start -->
-- `Trade`
-- `RiskFactor`
-- `Exposure`
-- `NotImplementedForStandard`
-- `RegulatoryStandard`
-- `exposures_to_crif`
-- `calculate_cuso`
-- `calculate_basel`
-- `calculate_frtb`
-<!-- public-api:finite_difference_options.risk:end -->
-
 ### `finite_difference_options.solvers`
 
 <!-- public-api:finite_difference_options.solvers:start -->
@@ -389,7 +375,7 @@ The `compiled_pde_adapter` public module retains its existing imports and signat
 
 ## Compatibility notes
 
-The `pricing`, `instruments`, `exceptions`, `models`, and `risk` surfaces include legacy compatibility names. They remain public while tests cover them, but new integrations should prefer typed contracts, explicit problem payloads, and the capability manifest. A public symbol does not imply every model/product combination is mature; maturity is governed by benchmark and capability docs.
+The `pricing`, `instruments`, `exceptions` and `models` surfaces include legacy compatibility names. They remain public while tests cover them, but new integrations should prefer typed contracts, explicit problem payloads, and the capability manifest. A public symbol does not imply every model/product combination is mature; maturity is governed by benchmark and capability docs.
 
 ### Changed names and conventions
 
@@ -402,6 +388,7 @@ The `pricing`, `instruments`, `exceptions`, `models`, and `risk` surfaces includ
   they were derivatives in log spot and variance, so remove your own division by spot.
 - `GeometricBrownianMotion` and `ConstantElasticityVariance` accept `dividend_yield`. `mu` is the drift `r - q`
   and the process discounts at `risk_free_rate = mu + dividend_yield`. Without a yield nothing changes.
+- The `risk` package and the `/reports/*` API routes are gone. They only raised or returned HTTP 501.
 - `ADISolver` has no `max_iterations`, `tolerance` or `enable_operator_cache`, and its diagnostics have no
   `operator_cache`.
 

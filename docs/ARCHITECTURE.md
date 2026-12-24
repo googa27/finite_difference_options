@@ -108,7 +108,6 @@ src/finite_difference_options/
   api/                         # optional FastAPI application; gated by [api]
   cli/                         # optional Typer application; gated by [cli]
   plotting/                    # optional plotting backends; gated by [viz]
-  risk/                        # application/reporting adapters, not numerical core
 
 nextjs-client/                 # independently locked frontend example when present
 benchmarks/
@@ -389,7 +388,6 @@ interface schema → application adapter → public FD API → result DTO
 - Streamlit is a UI extra rendering public result DTOs.
 - Plotting is a visualization extra.
 - Next.js has its own package lock and consumes a versioned API schema.
-- Regulatory report endpoints remain examples unless domain ownership and validated specifications are established elsewhere.
 
 ## 19. Packaging and dependency profiles
 

@@ -28,7 +28,6 @@ required_top_level_packages = [
   "plotting",
   "pricing",
   "processes",
-  "risk",
   "solvers",
   "utils",
   "validation",
@@ -47,12 +46,11 @@ allowed_top_level_packages = [
   "plotting",
   "pricing",
   "processes",
-  "risk",
   "solvers",
   "utils",
   "validation",
 ]
-max_top_level_package_count = 17
+max_top_level_package_count = 16
 ignore_top_level_dirs = []
 # Every implementation in these packages must have a canonical owner.
 inventoried_packages = ["solvers"]

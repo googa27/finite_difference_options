@@ -35,7 +35,6 @@ EXPECTED_PACKAGE_BOUNDARIES = {
     "plotting",
     "pricing",
     "processes",
-    "risk",
     "solvers",
     "utils",
     "validation",
@@ -71,7 +70,6 @@ FORBIDDEN_INTERNAL_APP_PACKAGES = {
     "api",
     "cli",
     "plotting",
-    "risk",
 }
 
 REQUIRED_ARCHITECTURE_PHRASES = {
@@ -206,7 +204,6 @@ def test_import_parser_detects_distribution_and_relative_app_imports() -> None:
         "from ..plotting import Plotter\n"
         "from finite_difference_options.api import main\n"
         "from finite_difference_options.cli.main import app\n"
-        "from finite_difference_options.risk.reporting_strategies import ReportFactory\n"
         "import matplotlib.pyplot\n"
         "import src.validation\n"
     )
@@ -220,8 +217,6 @@ def test_import_parser_detects_distribution_and_relative_app_imports() -> None:
         "finite_difference_options.api.main",
         "finite_difference_options.cli.main",
         "finite_difference_options.cli.main.app",
-        "finite_difference_options.risk.reporting_strategies",
-        "finite_difference_options.risk.reporting_strategies.ReportFactory",
         "matplotlib.pyplot",
         "src",
         "src.validation",
@@ -236,8 +231,6 @@ def test_import_parser_detects_distribution_and_relative_app_imports() -> None:
             "finite_difference_options.api.main",
             "finite_difference_options.cli.main",
             "finite_difference_options.cli.main.app",
-            "finite_difference_options.risk.reporting_strategies",
-            "finite_difference_options.risk.reporting_strategies.ReportFactory",
             "matplotlib.pyplot",
             "src",
             "src.validation",

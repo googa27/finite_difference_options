@@ -250,7 +250,7 @@ def test_black_box_lifecycle_failures_use_stable_error_envelopes() -> None:
         "/pde_solution",
         json=_payload(include_full_grid=True, max_output_nodes=1),
     )
-    unsupported = client.post("/reports/crif", json=[])
+    unsupported = client.post("/price", json=_payload(exercise_style="american"))
 
     assert malformed.status_code == 422
     _assert_error(malformed.json(), code="validation_error", route="/price", status=422)
@@ -262,4 +262,4 @@ def test_black_box_lifecycle_failures_use_stable_error_envelopes() -> None:
         status=422,
     )
     assert unsupported.status_code == 501
-    _assert_error(unsupported.json(), code="unsupported_route", route="/reports/crif", status=501)
+    _assert_error(unsupported.json(), code="unsupported_route", route="/price", status=501)

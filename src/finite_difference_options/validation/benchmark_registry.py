@@ -23,7 +23,6 @@ BenchmarkFamily = Literal[
     "route_parity",
     "capability_gate",
     "smoke",
-    "regulatory_fail_closed",
 ]
 OracleKind = Literal["analytical", "manufactured", "fixture", "regression", "capability", "none"]
 MetricKind = Literal[
@@ -1125,28 +1124,6 @@ def default_benchmark_registry() -> tuple[BenchmarkCase, ...]:
                 "tests/architecture/test_architecture_contracts.py",
             ),
             issue_refs=("googa27/finite_difference_options#52",),
-            resource_policy={"deterministic": "true"},
-        ),
-        BenchmarkCase(
-            benchmark_id="REG-FAIL-CLOSED-V0",
-            title="Regulatory endpoint fail-closed standard/version gate",
-            family="regulatory_fail_closed",
-            status="scaffold",
-            route_id="fd.regulatory.fail_closed",
-            model="regulatory reporting scaffold",
-            instrument="CRIF/CUSO/Basel/FRTB endpoints",
-            state_convention="standard/profile/version/effective-date/jurisdiction required before implementation",
-            grid_family="not applicable",
-            time_schedule="not applicable",
-            oracle=capability_oracle,
-            tolerances=(),
-            invariants=(
-                "http_501_for_unsupported_standard",
-                "no_placeholder_report_values",
-            ),
-            capability_rows=("CRIF/CUSO/Basel/FRTB regulatory report endpoints",),
-            fixture_paths=("tests/test_regulatory_fail_closed.py",),
-            issue_refs=("googa27/finite_difference_options#49",),
             resource_policy={"deterministic": "true"},
         ),
     )

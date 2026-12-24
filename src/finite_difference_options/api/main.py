@@ -25,13 +25,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from finite_difference_options.instruments.base import EuropeanCall, EuropeanPut
 from finite_difference_options.pricing import OptionPricer
 from finite_difference_options.processes.affine import GeometricBrownianMotion
-from finite_difference_options.risk import (
-    Exposure,
-    NotImplementedForStandard,
-    RiskFactor,
-    Trade,
-)
-from finite_difference_options.risk.reporting_strategies import ReportFactory
 
 API_SCHEMA_VERSION: Literal["fd-api-v1"] = "fd-api-v1"
 
@@ -88,7 +81,6 @@ class DeploymentSecurityPolicy(BaseModel):
         "/price",
         "/greeks",
         "/pde_solution",
-        "/reports/",
     )
 
     @classmethod
@@ -455,14 +447,6 @@ API_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     501: {"model": ErrorResponse},
     503: {"model": ErrorResponse},
     504: {"model": ErrorResponse},
-}
-UNSUPPORTED_ROUTE_RESPONSES: dict[int | str, dict[str, Any]] = {
-    401: {"model": ErrorResponse},
-    403: {"model": ErrorResponse},
-    422: {"model": ErrorResponse},
-    429: {"model": ErrorResponse},
-    501: {"model": ErrorResponse},
-    503: {"model": ErrorResponse},
 }
 
 
@@ -1288,113 +1272,3 @@ def pde_solution(request: OptionRequest, http_request: Request) -> FullPDERespon
         gamma=res.gamma.tolist(),
         theta=res.theta.tolist(),
     )
-
-
-class TradeModel(BaseModel):
-    """Trade description used by the lightweight reporting endpoints."""
-
-    trade_id: str
-    product_type: str
-    notional: float
-    currency: str
-    description: Optional[str] = None
-
-
-class RiskFactorModel(BaseModel):
-    """Single risk factor used to drive report exposures."""
-
-    name: str
-    value: float
-    description: Optional[str] = None
-
-
-class ExposureModel(BaseModel):
-    """Association of a trade and risk factor with an exposure amount."""
-
-    trade: TradeModel
-    risk_factor: RiskFactorModel
-    amount: float
-
-
-def _raise_regulatory_not_implemented(error: NotImplementedForStandard) -> None:
-    """Convert internal regulatory failures to HTTP 501 problem details."""
-
-    detail = error.to_problem_detail()
-    raise HTTPException(status_code=detail["http_status"], detail=detail) from error
-
-
-def _convert_exposures(models: list[ExposureModel]) -> list[Exposure]:
-    """Convert API request payloads into internal report domain objects."""
-
-    return [
-        Exposure(
-            trade=Trade(**m.trade.model_dump()),
-            risk_factor=RiskFactor(**m.risk_factor.model_dump()),
-            amount=m.amount,
-        )
-        for m in models
-    ]
-
-
-@app.post(
-    "/reports/crif",
-    response_model=ErrorResponse,
-    status_code=501,
-    responses=UNSUPPORTED_ROUTE_RESPONSES,
-)
-def crif_report(exposures: list[ExposureModel]) -> None:
-    """Fail closed until an exact ISDA CRIF profile and conformance suite exist."""
-
-    strategy = ReportFactory.get_strategy("crif")
-    try:
-        strategy.generate_report(_convert_exposures(exposures))
-    except NotImplementedForStandard as exc:
-        _raise_regulatory_not_implemented(exc)
-
-
-@app.post(
-    "/reports/cuso",
-    response_model=ErrorResponse,
-    status_code=501,
-    responses=UNSUPPORTED_ROUTE_RESPONSES,
-)
-def cuso_report(exposures: list[ExposureModel]) -> None:
-    """Fail closed until an authoritative CUSO specification exists."""
-
-    strategy = ReportFactory.get_strategy("cuso")
-    try:
-        strategy.generate_report(_convert_exposures(exposures))
-    except NotImplementedForStandard as exc:
-        _raise_regulatory_not_implemented(exc)
-
-
-@app.post(
-    "/reports/basel",
-    response_model=ErrorResponse,
-    status_code=501,
-    responses=UNSUPPORTED_ROUTE_RESPONSES,
-)
-def basel_report(exposures: list[ExposureModel]) -> None:
-    """Fail closed until a versioned Basel market-risk subset is implemented."""
-
-    strategy = ReportFactory.get_strategy("basel")
-    try:
-        strategy.generate_report(_convert_exposures(exposures))
-    except NotImplementedForStandard as exc:
-        _raise_regulatory_not_implemented(exc)
-
-
-@app.post(
-    "/reports/frtb",
-    response_model=ErrorResponse,
-    status_code=501,
-    responses=UNSUPPORTED_ROUTE_RESPONSES,
-)
-def frtb_report(exposures: list[ExposureModel]) -> None:
-    """Fail closed until a versioned FRTB calculation subset is implemented."""
-
-    strategy = ReportFactory.get_strategy("frtb")
-    try:
-        strategy.generate_report(_convert_exposures(exposures))
-    except NotImplementedForStandard as exc:
-        _raise_regulatory_not_implemented(exc)

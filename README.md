@@ -33,7 +33,7 @@ The Pinares figure is not private project data and is not a real-estate legal/ta
 | Pinares fixed-price public proxy | validated | `PINARES-FD-FIXED-PRICE-PROXY-V0`, `PINARES-QPS-FIXED-PRICE-PROXY-V0` |
 | 1D Black-Scholes/GBM American/Bermudan obstacle reference route | validated | `AMERICAN-LCP-V0` |
 | Heston ADI vanilla route and multidimensional ADI | experimental | smoke/oracle/operator-split evidence only; no production calibration claim |
-| Basket payoff over non-tradable factors, jumps, HJB/control and regulatory reports | unsupported/scaffold | fail-closed diagnostics before numerical work |
+| Basket payoff over non-tradable factors, jumps, and HJB/control | unsupported | fail-closed diagnostics before numerical work |
 
 See [docs/BENCHMARK_REGISTRY.md](docs/BENCHMARK_REGISTRY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THEORY.md](docs/THEORY.md), [docs/PUBLIC_API.md](docs/PUBLIC_API.md) and [docs/PRD.md](docs/PRD.md) for the complete evidence, API surface and architectural contract.
 

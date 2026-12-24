@@ -15,7 +15,7 @@ The registry is the evidence index behind `docs/CAPABILITY_MATRIX.md`. A capabil
 | Manufactured/fixture evidence | Pin expected behavior for a route-specific contract before broader production claims. | `RANNACHER-GAMMA-V0`, `BOUNDARY-MODEL-AWARE-V0`, `AMERICAN-LCP-V0` |
 | No-arbitrage invariants | Guard positivity, bounds, Delta/Gamma signs and parity-style properties. | `BS-CALL-PARITY-V0` |
 | Route parity | Assert that a generic/cross-repo contract and a specialized local route agree on semantics. | `QPS-VANILLA-CALL-V0`, `HESTON-BS-LIMIT-V0` |
-| Capability gate | Fail closed for unsupported products, regulatory reports, factors or solver features. | `FACTOR-ROLE-COMPAT-V0`, `REG-FAIL-CLOSED-V0` |
+| Capability gate | Fail closed for unsupported products, factors or solver features. | `FACTOR-ROLE-COMPAT-V0` |
 | Smoke evidence | Prove shape/orientation/finite values only; this is not convergence maturity. | `ADI-SMOKE-V0`, `HESTON-SMOKE-DOCSTRING-V0` |
 
 ## Validation policy
@@ -63,8 +63,7 @@ The static registry fixture currently contains these versioned evidence IDs:
 | `DOCS-README-SMOKE-V0` | README/docs smoke and maturity-disclosure evidence |
 | `API-REQUEST-GUARDS-V0` | API request guards and convergence non-claim metadata |
 | `FD-CANONICAL-INVENTORY-V0` | canonical implementation inventory and duplicate-stack architecture gate |
-| `REG-FAIL-CLOSED-V0` | regulatory/reporting endpoint fail-closed gate |
 
 ## Successor work
 
-The registry deliberately records several experimental/smoke rows. Closing issue #49 does not graduate ADI/Heston/basket/regulatory routes to production; it makes their evidence status explicit and machine-checkable. Subsequent issues should add executable runners for convergence, stability, multidimensional American/LCP, Heston ADI parity, and cross-backend route parity before changing maturity in `docs/CAPABILITY_MATRIX.md`.
+The registry deliberately records several experimental/smoke rows. Closing issue #49 does not graduate ADI/Heston/basket routes to production; it makes their evidence status explicit and machine-checkable. Subsequent issues should add executable runners for convergence, stability, multidimensional American/LCP, Heston ADI parity, and cross-backend route parity before changing maturity in `docs/CAPABILITY_MATRIX.md`.

@@ -173,7 +173,7 @@ Classify every duplicate process, pricer, solver, boundary and Greek module as c
 - Do not create a larger conditional facade to preserve every duplicate path.
 - API, CLI, Streamlit, plotting and Next.js are outer applications, not numerical core.
 - Frontend and service code have separate locks and contract tests.
-- Regulatory report examples are not FD-core ownership unless a separate validated domain contract establishes them.
+- Regulatory reporting is not FD-core ownership.
 - Preserve behavior with tests before moves; change numerics separately.
 
 ## 14. Packaging and dependencies
