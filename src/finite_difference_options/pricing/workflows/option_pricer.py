@@ -56,8 +56,10 @@ class _LegacyInstrumentAdapter(UnifiedInstrument):
     def generator(self, grid: NDArray[np.float64]):  # pragma: no cover - simple delegation
         return self.legacy_instrument.generator(grid)
 
-    def boundary_conditions(self, grid: NDArray[np.float64]):  # pragma: no cover - simple delegation
-        return self.legacy_instrument.boundary_conditions(grid)
+    def boundary_conditions(
+        self, grid: NDArray[np.float64], time_to_maturity: float | None = None
+    ):  # pragma: no cover - simple delegation
+        return self.legacy_instrument.boundary_conditions(grid, time_to_maturity)
 
 
 class _LegacyFiniteDifferenceSolver(Solver):
@@ -90,13 +92,13 @@ class _LegacyFiniteDifferenceSolver(Solver):
 
         try:
             generator = legacy.generator(spatial_grid)
-            boundary_conditions = legacy.boundary_conditions(spatial_grid)
+            boundary_conditions = legacy.boundary_conditions
         except AttributeError as exc:  # pragma: no cover - defensive programming
             raise ValidationError("Legacy instrument must define generator and boundary_conditions") from exc
 
         return self._solver.solve(
             generator=generator,
-            boundary_conditions=boundary_conditions,
+            boundary_conditions=lambda tau: boundary_conditions(spatial_grid, tau),
             initial_conditions=initial_condition,
             time_grid=time_grid,
         )

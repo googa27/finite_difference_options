@@ -127,13 +127,12 @@ class PricingEngine:
 
             # Get PDE components from instrument
             generator = instrument.generator(s)
-            boundary_conditions = instrument.boundary_conditions(s)
             initial_conditions = instrument.payoff(s)
 
             # Solve PDE
             values = self.solver.solve(
                 generator=generator,
-                boundary_conditions=boundary_conditions,
+                boundary_conditions=lambda tau: instrument.boundary_conditions(s, tau),
                 initial_conditions=initial_conditions,
                 time_grid=t,
             )
@@ -214,8 +213,10 @@ class PDEModel(ABC):
         """Return payoff at maturity for the spatial grid."""
 
     @abstractmethod
-    def boundary_conditions(self, s: NDArray[np.float64], option: Optional[EuropeanOption]) -> BoundaryConditions:
-        """Return boundary conditions for the spatial grid."""
+    def boundary_conditions(
+        self, s: NDArray[np.float64], option: Optional[EuropeanOption], time_to_maturity: float | None = None
+    ) -> BoundaryConditions:
+        """Return boundary conditions at ``time_to_maturity`` (full maturity when omitted)."""
 
     def price(
         self,
@@ -223,17 +224,16 @@ class PDEModel(ABC):
         s: NDArray[np.float64],
         t: NDArray[np.float64],
     ) -> NDArray[np.float64]:
-        """Return grid with instrument values."""
+        """Return instrument values on the time-to-maturity grid ``t``, which starts at the payoff."""
 
         solver = FiniteDifferenceSolver(time_stepper=self.time_stepper)
 
         generator = self.generator(s)
-        boundary_conditions = self.boundary_conditions(s, option)
         initial_conditions = self.payoff(s, option)
 
         values = solver.solve(
             generator=generator,
-            boundary_conditions=boundary_conditions,
+            boundary_conditions=lambda tau: self.boundary_conditions(s, option, tau),
             initial_conditions=initial_conditions,
             time_grid=t,
         )
@@ -262,9 +262,12 @@ class BlackScholesPDE(PDEModel):
         return self.instrument.payoff(s)
 
     def boundary_conditions(
-        self, s: NDArray[np.float64], option: Optional[EuropeanOption] = None
+        self,
+        s: NDArray[np.float64],
+        option: Optional[EuropeanOption] = None,
+        time_to_maturity: float | None = None,
     ) -> BoundaryConditions:
-        return self.instrument.boundary_conditions(s)
+        return self.instrument.boundary_conditions(s, time_to_maturity)
 
 
 @dataclass(frozen=True)
@@ -488,7 +491,10 @@ class CallableBondPDEModel(PDEModel):
         return np.full_like(np.asarray(s, dtype=float), terminal_amount, dtype=float)
 
     def boundary_conditions(
-        self, s: NDArray[np.float64], option: Optional[EuropeanOption] = None
+        self,
+        s: NDArray[np.float64],
+        option: Optional[EuropeanOption] = None,
+        time_to_maturity: float | None = None,
     ) -> BoundaryConditions:
         raise PricingError("CallableBondPDEModel boundaries are schedule/model dependent; use price_grid")
 

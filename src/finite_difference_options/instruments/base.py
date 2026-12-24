@@ -63,15 +63,17 @@ class Instrument(BaseModel):
         """
         raise NotImplementedError("Subclasses must implement generator method")
 
-    def boundary_conditions(self, s: NDArray[np.float64]) -> BoundaryConditions:
+    def boundary_conditions(self, s: NDArray[np.float64], time_to_maturity: float | None = None) -> BoundaryConditions:
         """Return boundary conditions for the spatial grid.
 
-        This method is used by the PDE solver to construct the boundary conditions.
+        The pricing routes call this at every time step, with the time to maturity being solved.
 
         Parameters
         ----------
         s : NDArray[np.float64]
             Spatial grid for the underlying asset price.
+        time_to_maturity : float, optional
+            Time to maturity of the boundary values; the full maturity when omitted.
 
         Returns
         -------
@@ -106,7 +108,7 @@ class EuropeanOption(Instrument):
         operator = SpatialOperator(self.model)
         return operator.build(s)
 
-    def boundary_conditions(self, s: NDArray[np.float64]) -> BoundaryConditions:
+    def boundary_conditions(self, s: NDArray[np.float64], time_to_maturity: float | None = None) -> BoundaryConditions:
         """Return boundary conditions for the spatial grid."""
         # This will be implemented by subclasses
         raise NotImplementedError("Subclasses must implement boundary_conditions method")
@@ -119,12 +121,12 @@ class EuropeanCall(EuropeanOption):
         """Compute call option payoff."""
         return np.maximum(state - self.strike, 0.0)
 
-    def boundary_conditions(self, s: NDArray[np.float64]) -> BoundaryConditions:
+    def boundary_conditions(self, s: NDArray[np.float64], time_to_maturity: float | None = None) -> BoundaryConditions:
         """Return boundary conditions for the spatial grid."""
         from ..boundary_conditions.builder import BlackScholesBoundaryBuilder
 
         builder = BlackScholesBoundaryBuilder()
-        return builder.build(s, self)
+        return builder.build(s, self, time_to_maturity=time_to_maturity)
 
 
 class EuropeanPut(EuropeanOption):
@@ -134,9 +136,9 @@ class EuropeanPut(EuropeanOption):
         """Compute put option payoff."""
         return np.maximum(self.strike - state, 0.0)
 
-    def boundary_conditions(self, s: NDArray[np.float64]) -> BoundaryConditions:
+    def boundary_conditions(self, s: NDArray[np.float64], time_to_maturity: float | None = None) -> BoundaryConditions:
         """Return boundary conditions for the spatial grid."""
         from ..boundary_conditions.builder import BlackScholesBoundaryBuilder
 
         builder = BlackScholesBoundaryBuilder()
-        return builder.build(s, self)
+        return builder.build(s, self, time_to_maturity=time_to_maturity)

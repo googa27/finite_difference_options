@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from numpy.testing import assert_allclose
 
+from finite_difference_options.grids import AxisGrid, as_axis_grid
 from finite_difference_options.solvers.adi import ADISolver
 
 
@@ -29,6 +30,32 @@ def test_adi_mixed_operator_uses_off_diagonal_covariance_once() -> None:
     covariance[..., 0, 1] = 0.0
     covariance[..., 1, 0] = 0.0
     assert_allclose(solver._mixed_operator(surface, covariance, (x_grid, y_grid))[1, 1], 0.0)
+
+
+def test_edge_rows_depend_on_the_axis_type() -> None:
+    """A value linear in the price has u_x = u_xx on a log axis, so the edge rows must give (b + a/2) u_x there."""
+
+    solver = ADISolver(theta=0.5)
+    nodes, other = as_axis_grid(np.log([50.0, 80.0, 120.0, 200.0])), np.arange(3.0)
+    log_grid = AxisGrid(name="log_spot", coordinates=nodes.coordinates, coordinate_system="log")
+    price = np.exp(nodes)[:, None] * np.ones(3)
+    drift, covariance = np.full((4, 3, 2), 0.02), np.zeros((4, 3, 2, 2))
+    covariance[..., 0, 0] = 0.09
+
+    on_log_axis = solver._directional_operator(price - 100.0, drift, covariance, (log_grid, other), axis=0)
+    on_plain_axis = solver._directional_operator(price - 100.0, drift, covariance, (nodes, other), axis=0)
+
+    assert_allclose(on_log_axis[[0, -1]], (0.02 + 0.045) * price[[0, -1]])
+    assert_allclose(on_plain_axis[0], 0.02 * 30.0 / np.log(80.0 / 50.0))
+    assert_allclose(on_plain_axis[-1], 0.0)
+
+    lines = [
+        solver._cached_line_system(drift[:, 0, 0], covariance[:, 0, 0, 0], grid, 0.1) for grid in (log_grid, nodes)
+    ]
+    for (lower, diag, upper), operator in zip(lines, (on_log_axis, on_plain_axis), strict=True):
+        matrix = np.diag(diag) + np.diag(lower[1:], -1) + np.diag(upper[:-1], 1)
+        value = price[:, 0] - 100.0
+        assert_allclose(matrix @ value, value - 0.5 * 0.1 * operator[:, 0])
 
 
 def test_theta_zero_step_matches_unsplit_explicit_reference() -> None:

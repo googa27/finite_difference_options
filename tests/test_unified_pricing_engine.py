@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
+from scipy.stats import norm
 
 from finite_difference_options.pricing import (
     UnifiedEuropeanOption,
@@ -21,6 +22,7 @@ from finite_difference_options.processes import (
     create_standard_heston,
 )
 from finite_difference_options.exceptions import ValidationError
+from finite_difference_options.validation.heston_oracle import HestonOracleCase, heston_call_oracle
 
 
 class TestUnifiedEuropeanOption:
@@ -425,6 +427,39 @@ class TestPricingEngineIntegration:
         prices = engine.price_option(option, grid, time_grid=np.linspace(0.0, 1.0, 201))
 
         assert np.interp(100.0, grid, prices[0]) == pytest.approx(expected, abs=0.01)
+
+    @pytest.mark.parametrize(
+        "times",
+        [np.linspace(0.0, 1.0, 101) ** 2, 1.0 - np.linspace(1.0, 0.0, 101) ** 2],
+        ids=["dense_at_valuation", "dense_at_maturity"],
+    )
+    def test_nonuniform_calendar_grid_dates_every_row(self, times):
+        """Row i must be the Black-Scholes value at calendar time times[i], and Theta its calendar derivative."""
+
+        def exact(tau):
+            d1 = 0.07 * np.sqrt(tau) / 0.2
+            return 100.0 * norm.cdf(d1) - 100.0 * np.exp(-0.05 * tau) * norm.cdf(d1 - 0.2 * np.sqrt(tau))
+
+        engine = create_unified_pricing_engine(create_black_scholes_process(0.05, 0.2))
+        grid = np.linspace(0.0, 300.0, 301)
+        prices = engine.price_option(create_unified_european_call(100.0, 1.0), grid, time_grid=times)
+        theta = engine.compute_greeks(prices, grid, time_grid=times)["theta"][0, 100]
+
+        for row in (0, 25, 50, 75):
+            assert prices[row, 100] == pytest.approx(exact(1.0 - times[row]), abs=0.02)
+        assert theta == pytest.approx(-6.4140, abs=0.05)
+
+    def test_nonuniform_calendar_grid_dates_heston_rows(self):
+        """The ADI route follows the same calendar grid as the one-dimensional routes."""
+        times = np.linspace(0.0, 1.0, 61) ** 2
+        row = 42
+        engine = create_unified_pricing_engine(create_standard_heston(0.03, 1.5, 0.04, 0.3, -0.5))
+        log_spot, variance = np.log(100.0) + np.linspace(-1.2, 1.2, 61), np.linspace(0.0, 0.4, 41)
+
+        prices = engine.price_option(create_unified_european_call(100.0, 1.0), log_spot, variance, time_grid=times)
+
+        case = HestonOracleCase(100.0, 100.0, 0.03, 0.0, float(1.0 - times[row]), 0.04, 1.5, 0.04, 0.3, -0.5)
+        assert prices[row, 30, 4] == pytest.approx(heston_call_oracle(case), abs=0.1)
 
     def test_heston_call_pricing_integration(self):
         """Test complete Heston call pricing workflow."""

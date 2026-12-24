@@ -10,6 +10,7 @@ from scipy.stats import norm
 from finite_difference_options.exceptions import ValidationError
 from finite_difference_options.pricing import (
     create_unified_european_call,
+    create_unified_european_put,
     create_unified_pricing_engine,
 )
 from finite_difference_options.processes import create_standard_heston
@@ -231,3 +232,41 @@ def test_heston_adi_keeps_variance_drift_at_the_zero_variance_edge() -> None:
             variance=variance,
         )
         assert np.interp(variance, variance_grid, prices) == pytest.approx(heston_call_oracle(case), abs=tolerance)
+
+
+@pytest.mark.parametrize(
+    ("rate", "dividend_yield", "log_nodes"),
+    [(0.03, 0.0, 61), (0.10, 0.0, 121), (0.30, 0.0, 121), (0.0, 0.30, 121)],
+)
+def test_heston_adi_follows_the_oracle_near_both_log_spot_edges(
+    rate: float, dividend_yield: float, log_nodes: int
+) -> None:
+    """The grid spans spots 49.7 to 201.4; large carry points out of the grid at one edge and must stay stable."""
+    process = create_standard_heston(rate, kappa=1.5, theta=0.09, sigma=0.4, rho=-0.5, dividend_yield=dividend_yield)
+    engine = create_unified_pricing_engine(process)
+    log_spot_grid = np.log(100.0) + np.linspace(-0.7, 0.7, log_nodes)
+    variance_grid = np.linspace(0.0, 0.5, 51)
+    times = np.linspace(0.0, 1.0, 81)
+    call, put = (
+        engine.price_option(create(strike=100.0, maturity=1.0), log_spot_grid, variance_grid, time_grid=times)[0]
+        for create in (create_unified_european_call, create_unified_european_put)
+    )
+
+    for spot, variance in ((60.0, 0.04), (130.0, 0.25), (180.0, 0.0), (180.0, 0.04)):
+        case = HestonOracleCase(
+            spot=spot,
+            strike=100.0,
+            maturity=1.0,
+            rate=rate,
+            dividend_yield=dividend_yield,
+            kappa=1.5,
+            theta=0.09,
+            vol_of_vol=0.4,
+            rho=-0.5,
+            variance=max(variance, 1.0e-9),
+        )
+        node = int(np.argmin(np.abs(variance_grid - variance)))
+        call_value = heston_call_oracle(case)
+        put_value = call_value - spot * np.exp(-dividend_yield) + 100.0 * np.exp(-rate)
+        assert np.interp(np.log(spot), log_spot_grid, call[:, node]) == pytest.approx(call_value, abs=0.1)
+        assert np.interp(np.log(spot), log_spot_grid, put[:, node]) == pytest.approx(put_value, abs=0.1)
