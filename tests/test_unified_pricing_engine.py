@@ -495,8 +495,7 @@ class TestPricingEngineIntegration:
         delta_atm = greeks["delta"][s_idx, v_idx]
         vega_atm = greeks["vega"][s_idx, v_idx]
 
-        spot_delta_atm = delta_atm / spot_grid[s_idx]
-        assert 0.2 <= spot_delta_atm <= 0.8
+        assert 0.2 <= delta_atm <= 0.8
         assert vega_atm >= 0  # Vega should be positive for calls
 
     def test_heston_basket_option_pricing_fails_closed_on_variance_factor(self):

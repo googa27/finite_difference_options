@@ -9,7 +9,7 @@ from finite_difference_options.pricing import (
     create_unified_european_call,
     create_unified_pricing_engine,
 )
-from finite_difference_options.processes import create_standard_heston
+from finite_difference_options.processes import create_sabr_model, create_standard_heston
 from finite_difference_options.processes.affine import GeometricBrownianMotion
 from finite_difference_options.instruments.base import EuropeanCall
 
@@ -67,11 +67,30 @@ def test_compute_greeks_theta_is_the_calendar_time_derivative():
     assert "theta" not in engine.compute_greeks(prices, s)
 
 
-def test_vega_uses_the_local_spacing_of_the_variance_grid():
+def test_heston_greeks_are_spot_and_volatility_derivatives():
+    """On the axes x = log S and v: delta = V_x/S, gamma = (V_xx - V_x)/S^2, vega = 2 sqrt(v) V_v."""
+    spot = np.geomspace(50.0, 200.0, 401)
     variance = np.array([0.0, 0.01, 0.04, 0.1, 0.25, 0.5])
-    prices = np.broadcast_to(3.0 * variance, (2, 5, 6))
+    surface = spot[:, None] ** 2 + 3.0 * variance
+    prices = np.stack([surface, surface])
     calculator = GreeksCalculatorFactory.create_calculator(create_standard_heston())
 
-    greeks = calculator.calculate(prices, np.linspace(4.0, 5.0, 5), variance, time_grid=np.array([0.0, 1.0]))
+    greeks = calculator.calculate(prices, np.log(spot), variance, time_grid=np.array([0.0, 1.0]))
 
-    np.testing.assert_allclose(greeks["vega"], 3.0, rtol=1e-12)
+    interior = slice(2, -2)
+    expected_delta = np.broadcast_to(2.0 * spot[:, None], (401, 6))
+    np.testing.assert_allclose(greeks["delta"][interior], expected_delta[interior], rtol=1e-4)
+    np.testing.assert_allclose(greeks["gamma"][interior], 2.0, rtol=1e-3)
+    np.testing.assert_allclose(greeks["vega"], np.broadcast_to(6.0 * np.sqrt(variance), (401, 6)), atol=1e-9)
+
+
+def test_sabr_greeks_use_the_forward_and_volatility_axes_directly():
+    forward, volatility = np.linspace(80.0, 120.0, 41), np.linspace(0.1, 0.5, 5)
+    surface = forward[:, None] ** 2 + 3.0 * volatility
+    calculator = GreeksCalculatorFactory.create_calculator(create_sabr_model(alpha=0.3, beta=1.0, rho=-0.2))
+
+    greeks = calculator.calculate(np.stack([surface, surface]), forward, volatility)
+
+    np.testing.assert_allclose(greeks["delta"], np.broadcast_to(2.0 * forward[:, None], (41, 5)), rtol=1e-9)
+    np.testing.assert_allclose(greeks["gamma"][2:-2], 2.0, rtol=1e-9)
+    np.testing.assert_allclose(greeks["vega"], 3.0, rtol=1e-9)
