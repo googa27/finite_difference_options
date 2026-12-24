@@ -46,6 +46,8 @@ class GeometricBrownianMotion(AffineProcess, BaseModel):
     Notes
     -----
     This is the Black--Scholes process used for vanilla equity dynamics.
+    ``mu`` is the risk-neutral drift ``r - q`` and ``dividend_yield`` is ``q``, so
+    the process discounts at ``risk_free_rate = mu + dividend_yield``.
 
     Examples
     --------
@@ -59,6 +61,7 @@ class GeometricBrownianMotion(AffineProcess, BaseModel):
 
     mu: float
     sigma: float
+    dividend_yield: float = 0.0
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -68,6 +71,18 @@ class GeometricBrownianMotion(AffineProcess, BaseModel):
         """Validate sigma parameter."""
         validate_positive(v, "sigma")
         return v
+
+    @field_validator("dividend_yield")
+    @classmethod
+    def validate_dividend_yield(cls, v):
+        """Validate dividend_yield parameter."""
+        validate_non_negative(v, "dividend_yield")
+        return v
+
+    @property
+    def risk_free_rate(self) -> float:
+        """Discount rate ``r = mu + dividend_yield``."""
+        return self.mu + self.dividend_yield
 
     @property
     def dimension(self) -> ProcessDimension:
@@ -401,22 +416,24 @@ class HestonModel(AffineProcess, BaseModel):
 
 
 # Convenience functions for creating common processes
-def create_black_scholes_process(mu: float, sigma: float) -> GeometricBrownianMotion:
+def create_black_scholes_process(mu: float, sigma: float, dividend_yield: float = 0.0) -> GeometricBrownianMotion:
     """Create a one-factor Black--Scholes process.
 
     Parameters
     ----------
     mu : float
-        Drift under pricing measure.
+        Drift ``r - q`` under the pricing measure.
     sigma : float
         Spot volatility.
+    dividend_yield : float
+        Continuous dividend yield ``q``; the discount rate is ``mu + q``.
 
     Returns
     -------
     GeometricBrownianMotion
         Configured process instance.
     """
-    return GeometricBrownianMotion(mu=mu, sigma=sigma)
+    return GeometricBrownianMotion(mu=mu, sigma=sigma, dividend_yield=dividend_yield)
 
 
 def create_vasicek_process(kappa: float, theta: float, sigma: float) -> OrnsteinUhlenbeck:

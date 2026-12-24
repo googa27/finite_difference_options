@@ -19,11 +19,8 @@ if TYPE_CHECKING:  # pragma: no cover - runtime import only for typing
 class SpatialOperator:
     """Build finite-difference operators for one-factor diffusion models.
 
-    ``discount_rate`` is an explicit reaction coefficient.  Leaving it as
-    ``None`` preserves the repository's legacy Black-Scholes API by falling back
-    to ``model.mu`` only for one-factor GBM-style callers.  New governed routes
-    should pass an explicit rate and may therefore choose drift and discount
-    independently.
+    ``discount_rate`` is the reaction coefficient.  ``None`` takes
+    ``model.risk_free_rate``, and zero for a model without one.
     """
 
     model: "StochasticProcess"
@@ -56,9 +53,6 @@ class SpatialOperator:
             if model_rate is not None:
                 rate = float(model_rate)
                 source = "model.risk_free_rate"
-            elif getattr(self.model, "mu", None) is not None:
-                rate = float(self.model.mu)
-                source = "legacy model.mu"
             else:
                 rate = 0.0
                 source = "zero default"

@@ -230,13 +230,7 @@ class FiniteDifferenceSolverAdapter(Solver):
             explicit = getattr(instrument, "discount_rate", None)
         if explicit is not None:
             return float(explicit)
-        model_rate = getattr(self._process, "risk_free_rate", None)
-        if model_rate is not None:
-            return float(model_rate)
-        legacy_mu = getattr(self._process, "mu", None)
-        if legacy_mu is not None:
-            return float(legacy_mu)
-        return 0.0
+        return float(getattr(self._process, "risk_free_rate", 0.0))
 
     def _dividend_yield_for(self, instrument: UnifiedInstrument) -> float:
         explicit = getattr(instrument, "dividend_yield", None)
