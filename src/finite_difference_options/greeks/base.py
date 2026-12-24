@@ -13,7 +13,7 @@ from typing import Dict, Optional
 import numpy as np
 from numpy.typing import NDArray
 
-from ..processes.base import StochasticProcess
+from ..processes.base import FactorRole, ProcessFactorMetadata, StochasticProcess
 from finite_difference_options.exceptions import ValidationError
 
 
@@ -121,12 +121,20 @@ class FDCalculator2D(GreeksCalculator):
     The implementation returns Delta/Gamma/Vega as first-time-step spatial
     slices (``(n_x, n_y)``) and, when ``time_grid`` is given, the calendar
     Theta ``dV/dt`` on the full time grid. ``prices[0]`` is the valuation date.
+
+    Delta and Gamma are derivatives in the spot and Vega in the volatility,
+    whatever the state axes are. For ``x = log S`` and ``v = sigma**2``::
+
+        delta = V_x / S,  gamma = (V_xx - V_x) / S**2,  vega = 2 sqrt(v) V_v
+
+    A process without a variance or volatility axis has no ``"vega"`` entry.
     """
 
-    def __init__(self) -> None:
-        """Initialize calculator."""
+    def __init__(self, factors: tuple[ProcessFactorMetadata, ...]) -> None:
+        """Initialize calculator with the factors of the two state axes."""
         from .finite_difference import FiniteDifferenceGreeks
 
+        self._factors = factors
         self._fd_greeks = FiniteDifferenceGreeks()
 
     def calculate(
@@ -140,28 +148,24 @@ class FDCalculator2D(GreeksCalculator):
             raise ValidationError("2D calculator requires exactly two grids")
 
         s_grid, v_grid = grids
+        spot_factor, volatility_factor = self._factors
+        value = prices[:1]
 
         greeks: Dict[str, NDArray[np.float64]] = {}
-        # For multi-dimensional Greeks, we compute with respect to the first dimension (asset price)
-        greeks["delta"] = self.delta(prices, s_grid)
-        greeks["gamma"] = self.gamma(prices, s_grid)
+        delta, gamma = self.delta(value, s_grid)[0], self.gamma(value, s_grid)[0]
+        if spot_factor.coordinate == "log_spot":
+            spot = np.exp(s_grid)[:, None]
+            delta, gamma = delta / spot, (gamma - delta) / spot**2
+        greeks["delta"], greeks["gamma"] = delta, gamma
         if time_grid is not None:
             # ``theta`` differentiates in time to maturity; these prices are in calendar order.
             greeks["theta"] = -self.theta(prices, time_grid)
 
-        # For 2D processes, we also compute Vega (sensitivity to volatility)
-        if len(v_grid) > 1:
-            greeks["vega"] = np.gradient(prices, v_grid, axis=2)
-        else:
-            greeks["vega"] = np.zeros_like(prices)
-
-        # For the test expectations:
-        # delta, gamma, vega should have spatial dimensions only (first time step)
-        # theta should have full dimensions
-        greeks["delta"] = greeks["delta"][0]  # Take first time step
-        greeks["gamma"] = greeks["gamma"][0]  # Take first time step
-        greeks["vega"] = greeks["vega"][0]  # Take first time step
-        # theta already has the full shape
+        if volatility_factor.role in {FactorRole.VARIANCE, FactorRole.VOLATILITY}:
+            vega = np.gradient(prices[0], v_grid, axis=1)
+            if volatility_factor.role is FactorRole.VARIANCE:
+                vega = 2.0 * np.sqrt(v_grid) * vega
+            greeks["vega"] = vega
 
         return greeks
 
@@ -201,4 +205,4 @@ class GreeksCalculatorFactory:
         if process.dimension.is_univariate:
             return FDCalculator1D()
         else:
-            return FDCalculator2D()
+            return FDCalculator2D(process.factor_metadata())

@@ -67,7 +67,7 @@ Cross-repository integration uses versioned wheels, contracts and parity fixture
 | `SolverFactory` routes primarily by process dimension | Dimension does not prove coefficient, BC, obstacle or scheme support | Capability predicates and explicit problem contracts |
 | `ADISolverWrapper` used to construct dummy drift and hard-coded covariance | Numerically plausible but model-incorrect output | Removed from selectable multidimensional routes under #43; #46 replaces the selectable ADI path with a documented Douglas split, process-derived coefficients, one calendar-output layout, mixed/reaction/source terms, and explicit diagnostics. #59 owns production hardening/ops metadata. |
 | Generic 1D adapter guesses boundary conditions from `option_type` | Product assumptions hidden in numerical core | #48 adds typed model-aware Black-Scholes/Heston boundary resolvers, fail-closed unsupported products, explicit discount/carry inputs, and solver regression gates. Long-term package split under #52 will move this algebra behind public contracts. |
-| American exercise discussed without an obstacle solve | European PDE results could be mislabeled as American | #66 adds explicit American/Bermudan option contracts, a 1D Black-Scholes projected-SOR LCP reference route, primal/dual/complementarity diagnostics, active-set/exercise-boundary evidence, and fail-closed nonconvergence. Multidimensional American/ADI remains gated until separate work-precision evidence exists. |
+| American exercise discussed without an obstacle solve | European PDE results could be mislabeled as American | #66 adds explicit American/Bermudan option contracts, a 1D Black-Scholes policy-iteration LCP reference route, primal/dual/complementarity diagnostics, active-set/exercise-boundary evidence, and fail-closed nonconvergence. Multidimensional American/ADI remains gated until separate work-precision evidence exists. |
 | Core requirements include FastAPI, Typer, Streamlit and plotting | Numerical consumers install unrelated application stacks | Separate published extras |
 | SciPy is only in development requirements | Runtime metadata does not match numerical implementation needs | Put actual numerical runtime dependencies in core metadata |
 | CI and contributor guidance rely on repository-root state and `.gemini_project` | Non-durable architecture/task source and weak wheel confidence | GitHub/docs/tests authoritative; clean-wheel CI |
@@ -108,7 +108,6 @@ src/finite_difference_options/
   api/                         # optional FastAPI application; gated by [api]
   cli/                         # optional Typer application; gated by [cli]
   plotting/                    # optional plotting backends; gated by [viz]
-  risk/                        # application/reporting adapters, not numerical core
 
 nextjs-client/                 # independently locked frontend example when present
 benchmarks/
@@ -294,7 +293,7 @@ u \ge \psi,\qquad
 (u-\psi)\,\mathcal{R}(u)=0.
 \]
 
-LCP policies declare PSOR, policy iteration or another validated method, tolerances, iteration limit, relaxation and warm-start behavior. Diagnostics include primal/dual/complementarity residuals and exercise boundary where meaningful.
+`solvers/policy_iteration.py` solves each obstacle time step by policy iteration (Reisinger and Witte, [arXiv:1012.4976](https://arxiv.org/abs/1012.4976)): fix the exercised nodes, solve one tridiagonal system, exercise where `u - psi < A u - b`, and stop when `max |min(A u - b, u - psi)|` is within tolerance. A level that reaches the iteration limit fails the solve. Diagnostics include the residual, primal/dual/complementarity violations and the exercise boundary.
 
 Issue #63 replaces the former callable-bond global value cap with an explicit Bermudan schedule event model. `CallableBondPDEModel` now carries contractual coupon/redemption cash flows, pre-maturity call dates, settlement prices and clean/dirty conventions; it validates that the process exposes exactly one short-rate state. Backward induction advances each inter-event segment with the process drift/covariance and configured θ-stepper, adds full contractual future coupon jumps even after settlement, keeps same-date coupon jumps outside exercise caps, treats coupon-date clean calls as ex-coupon, and applies issuer exercise only on those call dates over the remaining settlement-to-maturity horizon. Its generic PDE generator and boundary methods fail closed so continuous-call or American-style exercise cannot be selected accidentally without a diagnosed LCP route.
 
@@ -389,7 +388,6 @@ interface schema → application adapter → public FD API → result DTO
 - Streamlit is a UI extra rendering public result DTOs.
 - Plotting is a visualization extra.
 - Next.js has its own package lock and consumes a versioned API schema.
-- Regulatory report endpoints remain examples unless domain ownership and validated specifications are established elsewhere.
 
 ## 19. Packaging and dependency profiles
 
@@ -429,7 +427,7 @@ Default tests are deterministic and offline. Frontend and service tests are sepa
 
 ## 22. Architecture fitness gates and CI release topology
 
-The package/architecture gate for #51/#60 is `pytest -q tests/architecture tests/test_packaging_contract.py --no-cov` plus `python scripts/check_architecture_contract.py`. It is intentionally ratcheted: it records the current `src/finite_difference_options` package surface, enforces the rule **No new root package under `src/`** unless `docs/ARCHITECTURE.md` and the gate baseline are updated, rejects historical `src.*` imports, verifies wheel metadata/entry points, and prevents numerical-core modules from importing API, CLI, UI or plotting stacks.
+The package/architecture gate for #51/#60 is `pytest -q tests/architecture tests/test_packaging_contract.py --no-cov` plus `python scripts/check_architecture_contract.py` and `lint-imports`. It is intentionally ratcheted: it records the current `src/finite_difference_options` package surface, enforces the rule **No new root package under `src/`** unless `docs/ARCHITECTURE.md` and the gate baseline are updated, rejects historical `src.*` imports, verifies wheel metadata/entry points, and prevents numerical-core modules from importing API, CLI, UI or plotting stacks.
 
 CI now treats package evidence as a first-class release signal: package jobs build sdist/wheel artifacts and import the wheel outside the checkout; optional-profile jobs install the wheel with `api`, `cli`, `ui`, `viz`, and `validation` extras; the audit job checks `requirements-dev.lock.txt`, `pip check`, `pip-audit`, and a CycloneDX SBOM. Dependency-drift tooling such as `deptry` can still be added later, but PEP 621 metadata and clean-wheel tests are now executable.
 
@@ -567,8 +565,7 @@ Source of truth: `docs/ARCHITECTURE.yaml`. Tracking: [Project #24](https://githu
 | Capability | Selected route | Alternatives | Boundary / custom-code rule |
 |---|---|---|---|
 | Existing runtime stack | `findiff`, `numpy`, `pydantic`, `scipy` | Reimplementation from scratch | Preserve public adapters; research maintenance/API/license before additions. |
-| Architecture contract bootstrap | Python standard-library JSON parser over the JSON subset of YAML 1.2 | Hand-written YAML parser; mandatory platform service | Repo-local dependency-free structural gate; richer maintained tools remain repo-specific. |
-| Import/dependency rules | Existing repo lint/import tools where configured; declarative YAML boundary is authoritative | Custom import framework | Keep custom AST checks narrow; use maintained Import Linter/Tach/Ruff/deptry when warranted. |
+| Import/dependency rules | import-linter contracts and Ruff TID251 in `pyproject.toml` | Custom import framework | No custom import checker. |
 | AI interaction | AGENTS + deterministic CLI/contracts + capability discovery + skills | MCP/plugin in every repo | Escalate only after measured interoperability/lifecycle need. |
 
 ### Two-user design
@@ -589,12 +586,10 @@ Probable extensions must cross named ports/capability registries rather than add
 The public one-dimensional cache uses `solvers/_tridiagonal.py` for SciPy `dgttrf` factorization and `dgttrs` repeated solves. Operator assembly, theta/time conventions, Dirichlet boundary rows, cache keys/counters, public APIs and float64 output rank remain unchanged. Factor and RHS-coefficient arrays are read-only snapshots; each solve owns its RHS buffer. Shape, finiteness, native status and the retained absolute U-pivot floor are checked explicitly. Empty multi-RHS batches return before entering the native wrapper. [The numerical statement, compatibility limits and measured decision](LAPACK_CACHE_REFACTOR.md) accompany the architecture decision and regression tests.
 
 The compiled adapter and grid-evidence extractions are individually registered in
-`docs/architecture_contract.toml`. Required-file checks and static import rules
-prevent contracts/validation from depending backwards on their orchestration
-facades, and prevent grid metrics from importing `fd_verification`. The checker
-resolves absolute, relative and imported-member paths; twelve negative mutation
-cases in `tests/architecture/test_compiled_boundary_contract.py` exercise missing
-modules and forbidden dependency edges without changing numerical code.
+`docs/architecture_contract.toml`. Required-file checks and the import-linter contracts
+in `pyproject.toml` prevent contracts/validation from depending backwards on their orchestration
+facades, and prevent grid metrics from importing `fd_verification`.
+`tests/architecture/test_compiled_boundary_contract.py` exercises missing modules.
 
 Issue #170 adds an explicit compiled v1 executor with a private banded operator/kernel in `solvers/_compiled_black_scholes.py`, reusing `solvers/_tridiagonal.py`. V0 remains the default and retains dense arithmetic for historical replay. `validation/fd_evidence/replay_identity.py` owns version/runtime identity and `carry_bounds.py` owns deterministic-carry pointwise diagnostics. See [COMPILED_PDE_V1.md](COMPILED_PDE_V1.md) for exact-dt cache scope, version refusal, evidence acceptance and consumer limits.
 

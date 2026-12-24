@@ -91,29 +91,20 @@ class UnifiedAmericanOption(UnifiedEuropeanOption):
     exercise_style: Literal["american"] = "american"
     lcp_tolerance: float = 1.0e-8
     lcp_max_iterations: int = 10_000
-    lcp_relaxation: float = 1.2
 
     @field_validator("lcp_tolerance")
     @classmethod
     def validate_lcp_tolerance(cls, v: float) -> float:
-        """Validate the projected-SOR stopping tolerance."""
+        """Validate the complementarity-residual tolerance."""
         validate_positive(v, "lcp_tolerance")
         return v
 
     @field_validator("lcp_max_iterations")
     @classmethod
     def validate_lcp_max_iterations(cls, v: int) -> int:
-        """Validate the projected-SOR iteration cap."""
+        """Validate the policy-iteration cap."""
         if v < 1:
             raise ValidationError("lcp_max_iterations must be positive")
-        return v
-
-    @field_validator("lcp_relaxation")
-    @classmethod
-    def validate_lcp_relaxation(cls, v: float) -> float:
-        """Validate the SOR relaxation parameter."""
-        if not 0.0 < v < 2.0:
-            raise ValidationError("lcp_relaxation must lie in (0, 2)")
         return v
 
 

@@ -71,13 +71,8 @@ class BoundaryResolution:
 class BlackScholesBoundaryBuilder:
     """Build model-aware one-dimensional Black--Scholes boundaries.
 
-    For backward compatibility, a legacy ``GeometricBrownianMotion(mu=...)``
-    instrument may still use ``mu`` as a rate when no explicit rate is supplied.
-    New solver routes should pass ``risk_free_rate`` explicitly so discount is not
-    inferred from drift.
+    Rate and dividend yield come from the call, else the instrument, else its model.
     """
-
-    allow_legacy_mu_rate: bool = True
 
     def resolve(
         self,
@@ -223,11 +218,6 @@ class BlackScholesBoundaryBuilder:
             return (
                 self._finite_rate(model_rate, "model.risk_free_rate"),
                 "model.risk_free_rate",
-            )
-        if self.allow_legacy_mu_rate and model is not None and getattr(model, "mu", None) is not None:
-            return (
-                self._finite_rate(model.mu, "legacy model.mu"),
-                "legacy model.mu",
             )
         raise BoundaryConditionError("risk_free_rate must be supplied explicitly for vanilla boundaries")
 

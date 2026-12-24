@@ -1,5 +1,5 @@
 {
-  "case_count": 24,
+  "case_count": 23,
   "cases": [
     {
       "benchmark_id": "BS-CALL-PARITY-V0",
@@ -491,11 +491,11 @@
         "max_s_steps": 121,
         "max_t_steps": 81
       },
-      "route_id": "fd.black_scholes_1d.projected_sor_lcp",
+      "route_id": "fd.black_scholes_1d.policy_iteration_lcp",
       "runner": "american_lcp",
       "state_convention": "spot S, calendar-time output, forward tau internal march with obstacle projection",
       "status": "validated",
-      "time_schedule": "implicit theta LCP step with projected SOR warm-started from previous tau level",
+      "time_schedule": "implicit theta LCP step with policy iteration started from previous tau level",
       "title": "Black-Scholes American/Bermudan obstacle LCP complementarity evidence",
       "tolerances": [
         {
@@ -1144,43 +1144,6 @@
           "threshold": true
         }
       ]
-    },
-    {
-      "benchmark_id": "REG-FAIL-CLOSED-V0",
-      "capability_rows": [
-        "CRIF/CUSO/Basel/FRTB regulatory report endpoints"
-      ],
-      "family": "regulatory_fail_closed",
-      "fixture_paths": [
-        "tests/test_regulatory_fail_closed.py"
-      ],
-      "grid_family": "not applicable",
-      "instrument": "CRIF/CUSO/Basel/FRTB endpoints",
-      "invariants": [
-        "http_501_for_unsupported_standard",
-        "no_placeholder_report_values"
-      ],
-      "issue_refs": [
-        "googa27/finite_difference_options#49"
-      ],
-      "model": "regulatory reporting scaffold",
-      "notes": "",
-      "oracle": {
-        "independence": "contract-level rejection before solver construction",
-        "kind": "capability",
-        "notes": "Unsupported features must be explicit capability rejections, not silent approximation.",
-        "source": "DEFAULT_FD_CAPABILITY_MANIFEST fail-closed feature screening"
-      },
-      "resource_policy": {
-        "deterministic": "true"
-      },
-      "route_id": "fd.regulatory.fail_closed",
-      "runner": null,
-      "state_convention": "standard/profile/version/effective-date/jurisdiction required before implementation",
-      "status": "scaffold",
-      "time_schedule": "not applicable",
-      "title": "Regulatory endpoint fail-closed standard/version gate",
-      "tolerances": []
     }
   ],
   "issue_ref": "googa27/finite_difference_options#49",

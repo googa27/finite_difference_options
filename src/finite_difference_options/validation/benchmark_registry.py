@@ -23,7 +23,6 @@ BenchmarkFamily = Literal[
     "route_parity",
     "capability_gate",
     "smoke",
-    "regulatory_fail_closed",
 ]
 OracleKind = Literal["analytical", "manufactured", "fixture", "regression", "capability", "none"]
 MetricKind = Literal[
@@ -568,12 +567,12 @@ def default_benchmark_registry() -> tuple[BenchmarkCase, ...]:
             title="Black-Scholes American/Bermudan obstacle LCP complementarity evidence",
             family="no_arbitrage",
             status="validated",
-            route_id="fd.black_scholes_1d.projected_sor_lcp",
+            route_id="fd.black_scholes_1d.policy_iteration_lcp",
             model="Black-Scholes / GBM",
             instrument="American and Bermudan vanilla options",
             state_convention="spot S, calendar-time output, forward tau internal march with obstacle projection",
             grid_family="uniform spot grid; uniform time grid",
-            time_schedule="implicit theta LCP step with projected SOR warm-started from previous tau level",
+            time_schedule="implicit theta LCP step with policy iteration started from previous tau level",
             oracle=OracleSpec(
                 kind="fixture",
                 source="tests/test_american_lcp.py",
@@ -1127,28 +1126,6 @@ def default_benchmark_registry() -> tuple[BenchmarkCase, ...]:
             issue_refs=("googa27/finite_difference_options#52",),
             resource_policy={"deterministic": "true"},
         ),
-        BenchmarkCase(
-            benchmark_id="REG-FAIL-CLOSED-V0",
-            title="Regulatory endpoint fail-closed standard/version gate",
-            family="regulatory_fail_closed",
-            status="scaffold",
-            route_id="fd.regulatory.fail_closed",
-            model="regulatory reporting scaffold",
-            instrument="CRIF/CUSO/Basel/FRTB endpoints",
-            state_convention="standard/profile/version/effective-date/jurisdiction required before implementation",
-            grid_family="not applicable",
-            time_schedule="not applicable",
-            oracle=capability_oracle,
-            tolerances=(),
-            invariants=(
-                "http_501_for_unsupported_standard",
-                "no_placeholder_report_values",
-            ),
-            capability_rows=("CRIF/CUSO/Basel/FRTB regulatory report endpoints",),
-            fixture_paths=("tests/test_regulatory_fail_closed.py",),
-            issue_refs=("googa27/finite_difference_options#49",),
-            resource_policy={"deterministic": "true"},
-        ),
     )
 
 
@@ -1465,7 +1442,7 @@ def _greek_derivative_validation_result(case: BenchmarkCase) -> BenchmarkRunResu
 
 
 def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
-    from finite_difference_options.solvers import ProjectedSORLCP
+    from finite_difference_options.solvers import PolicyIterationLCP
 
     spot_grid = np.linspace(0.0, 200.0, 101)
     time_grid = np.linspace(0.0, 1.0, 61)
@@ -1475,7 +1452,7 @@ def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
     put_payoff = np.maximum(strike - spot_grid, 0.0)
     call_payoff = np.maximum(spot_grid - strike, 0.0)
 
-    put_solver = ProjectedSORLCP(tolerance=1.0e-8, max_iterations=10_000, relaxation=1.2)
+    put_solver = PolicyIterationLCP(tolerance=1.0e-8, max_iterations=10_000)
     american_put = put_solver.solve_black_scholes(
         spot_grid=spot_grid,
         payoff=put_payoff,
@@ -1489,7 +1466,7 @@ def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
     )
     put_diag = put_solver.last_diagnostics
 
-    european_solver = ProjectedSORLCP(tolerance=1.0e-8, max_iterations=10_000, relaxation=1.2)
+    european_solver = PolicyIterationLCP(tolerance=1.0e-8, max_iterations=10_000)
     european_put = european_solver.solve_black_scholes(
         spot_grid=spot_grid,
         payoff=put_payoff,
@@ -1503,7 +1480,7 @@ def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
         exercise_dates=(1.0,),
     )
 
-    call_solver = ProjectedSORLCP(tolerance=1.0e-8, max_iterations=10_000, relaxation=1.2)
+    call_solver = PolicyIterationLCP(tolerance=1.0e-8, max_iterations=10_000)
     american_call = call_solver.solve_black_scholes(
         spot_grid=spot_grid,
         payoff=call_payoff,
@@ -1515,7 +1492,7 @@ def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
         volatility=sigma,
         exercise_style="american",
     )
-    european_call_solver = ProjectedSORLCP(tolerance=1.0e-8, max_iterations=10_000, relaxation=1.2)
+    european_call_solver = PolicyIterationLCP(tolerance=1.0e-8, max_iterations=10_000)
     european_call = european_call_solver.solve_black_scholes(
         spot_grid=spot_grid,
         payoff=call_payoff,
@@ -1556,7 +1533,7 @@ def _american_lcp_result(case: BenchmarkCase) -> BenchmarkRunResult:
         metrics=metrics,
         evidence={
             "route_id": case.route_id,
-            "solver": "ProjectedSORLCP",
+            "solver": "PolicyIterationLCP",
             "grid_points": len(spot_grid),
             "time_steps": len(time_grid) - 1,
             "deterministic": True,

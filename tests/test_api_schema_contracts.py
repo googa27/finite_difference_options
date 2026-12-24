@@ -118,7 +118,7 @@ def test_unsupported_and_bad_request_routes_use_the_same_error_envelope() -> Non
     client = TestClient(app)
 
     bad_request = client.post("/pde_solution", json=_payload())
-    unsupported = client.post("/reports/crif", json=[])
+    unsupported = client.post("/price", json=_payload(exercise_style="american"))
 
     assert bad_request.status_code == 400
     bad_body = bad_request.json()
@@ -135,7 +135,7 @@ def test_unsupported_and_bad_request_routes_use_the_same_error_envelope() -> Non
     _assert_error_envelope(
         unsupported_body,
         code="unsupported_route",
-        route="/reports/crif",
+        route="/price",
         status=501,
     )
     assert unsupported_body["detail"]["capability_status"] in {
@@ -187,23 +187,10 @@ def test_openapi_schema_contains_reviewed_v1_response_error_components() -> None
         response_schema = schema["paths"][path]["post"]["responses"]["200"]["content"]["application/json"]["schema"]
         assert response_schema["$ref"].endswith(f"/{model_name}")
 
-    for path in [
-        "/price",
-        "/greeks",
-        "/pde_solution",
-        "/reports/crif",
-        "/reports/cuso",
-        "/reports/basel",
-        "/reports/frtb",
-    ]:
+    for path in ["/price", "/greeks", "/pde_solution"]:
         operation = schema["paths"][path]["post"]
-        for status in ["401", "403", "422", "429", "503"]:
+        for status in ["401", "403", "422", "429", "501", "503"]:
             assert status in operation["responses"]
             assert operation["responses"][status]["content"]["application/json"]["schema"]["$ref"].endswith(
                 "/ErrorResponse"
             )
-
-    for path in ["/reports/crif", "/reports/cuso", "/reports/basel", "/reports/frtb"]:
-        assert schema["paths"][path]["post"]["responses"]["501"]["content"]["application/json"]["schema"][
-            "$ref"
-        ].endswith("/ErrorResponse")

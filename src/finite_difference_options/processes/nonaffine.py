@@ -15,7 +15,7 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, field_validator, ConfigDict
 
 from .base import FactorRole, NonAffineProcess, ProcessDimension, ProcessFactorMetadata
-from ..validation import validate_positive
+from ..validation import validate_non_negative, validate_positive
 from ..utils.process_validators import validate_cev_beta, validate_sabr_parameters
 
 
@@ -30,11 +30,14 @@ class ConstantElasticityVariance(NonAffineProcess, BaseModel):
     -----
     ``beta=1`` recovers geometric Brownian motion; ``beta<1`` increases leverage
     in the diffusion term as spot decreases.
+    ``mu`` is the risk-neutral drift ``r - q`` and ``dividend_yield`` is ``q``, so
+    the process discounts at ``risk_free_rate = mu + dividend_yield``.
     """
 
     mu: float
     sigma: float
     beta: float
+    dividend_yield: float = 0.0
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -51,6 +54,18 @@ class ConstantElasticityVariance(NonAffineProcess, BaseModel):
         """Validate beta parameter."""
         validate_cev_beta(v)
         return v
+
+    @field_validator("dividend_yield")
+    @classmethod
+    def validate_dividend_yield(cls, v):
+        """Validate dividend_yield parameter."""
+        validate_non_negative(v, "dividend_yield")
+        return v
+
+    @property
+    def risk_free_rate(self) -> float:
+        """Discount rate ``r = mu + dividend_yield``."""
+        return self.mu + self.dividend_yield
 
     @property
     def dimension(self) -> ProcessDimension:
@@ -190,9 +205,9 @@ class SABRModel(NonAffineProcess, BaseModel):
 
 
 # Convenience functions
-def create_cev_process(mu: float, sigma: float, beta: float) -> ConstantElasticityVariance:
+def create_cev_process(mu: float, sigma: float, beta: float, dividend_yield: float = 0.0) -> ConstantElasticityVariance:
     """Create a single-factor CEV process instance."""
-    return ConstantElasticityVariance(mu=mu, sigma=sigma, beta=beta)
+    return ConstantElasticityVariance(mu=mu, sigma=sigma, beta=beta, dividend_yield=dividend_yield)
 
 
 def create_sabr_model(alpha: float, beta: float, rho: float) -> SABRModel:

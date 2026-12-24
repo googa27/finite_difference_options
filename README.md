@@ -33,7 +33,7 @@ The Pinares figure is not private project data and is not a real-estate legal/ta
 | Pinares fixed-price public proxy | validated | `PINARES-FD-FIXED-PRICE-PROXY-V0`, `PINARES-QPS-FIXED-PRICE-PROXY-V0` |
 | 1D Black-Scholes/GBM American/Bermudan obstacle reference route | validated | `AMERICAN-LCP-V0` |
 | Heston ADI vanilla route and multidimensional ADI | experimental | smoke/oracle/operator-split evidence only; no production calibration claim |
-| Basket payoff over non-tradable factors, jumps, HJB/control and regulatory reports | unsupported/scaffold | fail-closed diagnostics before numerical work |
+| Basket payoff over non-tradable factors, jumps, and HJB/control | unsupported | fail-closed diagnostics before numerical work |
 
 See [docs/BENCHMARK_REGISTRY.md](docs/BENCHMARK_REGISTRY.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THEORY.md](docs/THEORY.md), [docs/PUBLIC_API.md](docs/PUBLIC_API.md) and [docs/PRD.md](docs/PRD.md) for the complete evidence, API surface and architectural contract.
 
@@ -185,7 +185,7 @@ python3.12 -m compileall -q src tests scripts
 ruff check . --select E9,F63,F7,F82
 mypy --ignore-missing-imports --follow-imports=silent src/finite_difference_options/contracts src/finite_difference_options/validation scripts/check_architecture_contract.py
 python3.12 scripts/check_architecture_contract.py
-python3.12 scripts/check_ai_hierarchy_policy.py
+lint-imports
 python3.12 scripts/scan_private_identifiers.py
 python3.12 scripts/check_markdown_links.py
 uv run --with matplotlib==3.10.3 --with pillow==11.3.0 python scripts/generate_readme_validation_visuals.py

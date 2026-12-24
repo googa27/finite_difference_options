@@ -75,7 +75,7 @@ def test_unsupported_or_ambiguous_boundary_set_fails_closed() -> None:
     unsupported = SimpleNamespace(option_type="digital", strike=100.0, maturity=1.0)
 
     with pytest.raises(BoundaryConditionError, match="only vanilla call/put"):
-        BlackScholesBoundaryBuilder(allow_legacy_mu_rate=False).build(
+        BlackScholesBoundaryBuilder().build(
             grid,
             unsupported,
             risk_free_rate=0.05,

@@ -24,11 +24,10 @@ from finite_difference_options.exceptions import ValidationError
 
 from .finite_difference import (
     FiniteDifferenceSolver,
-    LCPDiagnostics,
-    ProjectedSORLCP,
     ThetaMethod,
     TimeStepper,
 )
+from .policy_iteration import LCPDiagnostics, PolicyIterationLCP
 
 if TYPE_CHECKING:
     from ..pricing.instruments.base import UnifiedInstrument
@@ -111,7 +110,6 @@ class FiniteDifferenceSolverAdapter(Solver):
             exercise_style="european",
             levels=(),
             tolerance=0.0,
-            relaxation=0.0,
             max_iterations=0,
         )
 
@@ -172,10 +170,9 @@ class FiniteDifferenceSolverAdapter(Solver):
                 "American/Bermudan LCP route currently supports only one-factor Black-Scholes/GBM processes"
             )
         exercise_dates = tuple(float(x) for x in getattr(instrument, "exercise_dates", ()))
-        lcp_solver = ProjectedSORLCP(
+        lcp_solver = PolicyIterationLCP(
             tolerance=float(getattr(instrument, "lcp_tolerance", 1.0e-8)),
             max_iterations=int(getattr(instrument, "lcp_max_iterations", 10_000)),
-            relaxation=float(getattr(instrument, "lcp_relaxation", 1.2)),
         )
         try:
             tau_solution = lcp_solver.solve_black_scholes(
@@ -233,13 +230,7 @@ class FiniteDifferenceSolverAdapter(Solver):
             explicit = getattr(instrument, "discount_rate", None)
         if explicit is not None:
             return float(explicit)
-        model_rate = getattr(self._process, "risk_free_rate", None)
-        if model_rate is not None:
-            return float(model_rate)
-        legacy_mu = getattr(self._process, "mu", None)
-        if legacy_mu is not None:
-            return float(legacy_mu)
-        return 0.0
+        return float(getattr(self._process, "risk_free_rate", 0.0))
 
     def _dividend_yield_for(self, instrument: UnifiedInstrument) -> float:
         explicit = getattr(instrument, "dividend_yield", None)

@@ -173,7 +173,7 @@ Classify every duplicate process, pricer, solver, boundary and Greek module as c
 - Do not create a larger conditional facade to preserve every duplicate path.
 - API, CLI, Streamlit, plotting and Next.js are outer applications, not numerical core.
 - Frontend and service code have separate locks and contract tests.
-- Regulatory report examples are not FD-core ownership unless a separate validated domain contract establishes them.
+- Regulatory reporting is not FD-core ownership.
 - Preserve behavior with tests before moves; change numerics separately.
 
 ## 14. Packaging and dependencies
@@ -231,6 +231,7 @@ mypy --ignore-missing-imports --follow-imports=silent src/finite_difference_opti
 uv run fd-options validation run-benchmark fd-bs-001 --out /tmp/vqpw-fd-verification.json
 python -m json.tool /tmp/vqpw-fd-verification.json >/dev/null
 python scripts/check_architecture_contract.py
+lint-imports
 pytest -q tests/architecture tests/test_packaging_contract.py --no-cov
 pytest -q
 python -m build --sdist --wheel
@@ -284,7 +285,7 @@ Before review, confirm:
 
 *This file is the canonical Finite Difference Options contributor and agent contract.*
 
-- Package topology changes must update `docs/architecture_contract.toml`, `docs/ARCHITECTURE.md`, architecture tests, and `scripts/check_architecture_contract.py` architecture contract gate in the same PR.
+- Package topology changes must update `docs/architecture_contract.toml`, `docs/ARCHITECTURE.md`, architecture tests, and `scripts/check_architecture_contract.py` architecture contract gate in the same PR. Import boundaries are the `[tool.importlinter]` contracts in `pyproject.toml`; check them with `lint-imports`.
 
 <!-- PORTFOLIO-CONSTITUTION:START -->
 ## Portfolio engineering constitution
@@ -307,7 +308,7 @@ After the dependency route is sound, apply SOLID, DRY knowledge ownership, suita
 - At each Python `src/` level, count immediate runtime `.py` files and package directories, excluding `__init__.py` and architecture/readme/typing metadata. Default maximum: 10. Deepen hierarchy around stable responsibilities instead of widening it.
 - Default Python module maximum: 500 physical lines. Larger legacy files are exact no-growth exceptions with reason, owner/context, risk, accepted ceiling, and refactoring trigger.
 - Keep `tests/unit`, `tests/integration`, `tests/e2e`, and `tests/architecture`; mirror source where useful. Empty suites document their intended boundary and activation trigger.
-- Architecture tests enforce the YAML contract, source fan-out, module-size ratchets, exception metadata, required docs/suites, and repository-specific import/public-API rules.
+- `scripts/check_architecture_contract.py`, `lint-imports` and the architecture tests enforce package topology, ownership, required docs, and import/public-API rules. Reviewers check source fan-out and module size.
 
 ### Two first-class users
 
@@ -336,7 +337,7 @@ After the dependency route is sound, apply SOLID, DRY knowledge ownership, suita
 - Pin every third-party action to a full-length commit SHA; keep the human-readable release in a comment.
 - Declare least-privilege workflow `permissions`; read-only `contents` is the default.
 - Set `persist-credentials: false` on checkout and provide narrowly scoped credentials only to the step that needs mutation.
-- Validate workflow changes with `python scripts/selftest_ai_hierarchy_policy.py`, `pinact run --fix=false --no-api`, and `zizmor --offline --min-severity medium .`.
+- Validate workflow changes with `pinact run --fix=false --no-api`, and `zizmor --offline --min-severity medium .`.
 
 ### Data and core-repository boundaries
 
@@ -354,9 +355,8 @@ Repository posture: Consume FPF contracts; avoid PDP/UI runtime dependencies; em
 - Setup: `python -m pip install -e '.[dev]'`
 - Tests: `python -m pytest -q`
 - Lint/format: `ruff check . && ruff format --check .`
-- Portfolio architecture: `python scripts/check_portfolio_architecture.py`
-- Governance setup: `python3 -m pip install -r requirements-architecture.txt`
-- AI/hierarchy policy: `python3 scripts/check_ai_hierarchy_policy.py`
+- Architecture: `python scripts/check_architecture_contract.py && lint-imports`
+- Workflow audit setup: `python3 -m pip install -r requirements-architecture.txt`
 
 If a command is declared unavailable, the activation trigger and replacement command belong in `docs/ARCHITECTURE.yaml`; do not fabricate successful output.
 <!-- PORTFOLIO-CONSTITUTION:END -->

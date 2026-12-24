@@ -131,7 +131,6 @@ def _assert_public_api_doc_is_synchronized_to_static_all_exports() -> None:
         "finite_difference_options.instruments",
         "finite_difference_options.exceptions",
         "finite_difference_options.models",
-        "finite_difference_options.risk",
     }.issubset(modules)
     for module_name, init_file in modules.items():
         static_exports = list(_facade_all_exports(init_file))

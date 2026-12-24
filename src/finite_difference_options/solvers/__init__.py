@@ -10,16 +10,14 @@ from .finite_difference import (
     CrankNicolson,
     ExplicitEuler,
     FiniteDifferenceSolver,
-    LCPDiagnostics,
-    LCPLevelDiagnostics,
     PDESolver,
-    ProjectedSORLCP,
     RannacherCrankNicolson,
     ThetaMethod,
     ThetaSubstepRecord,
     TimeStepper,
     create_default_solver,
 )
+from .policy_iteration import LCPDiagnostics, LCPLevelDiagnostics, PolicyIterationLCP
 
 __all__ = [
     "ADISolver",
@@ -32,7 +30,7 @@ __all__ = [
     "LCPLevelDiagnostics",
     "OperatorCacheInfo",
     "PDESolver",
-    "ProjectedSORLCP",
+    "PolicyIterationLCP",
     "RannacherCrankNicolson",
     "ThetaMethod",
     "ThetaSubstepRecord",
