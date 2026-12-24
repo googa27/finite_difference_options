@@ -33,12 +33,14 @@ fonttools==4.63.0
 fqdn==1.5.1
 gitdb==4.0.12
 GitPython==3.2.1
+grimp==3.21
 h11==0.16.0
 httpcore2==2.13.1
 httpx2==2.13.1
 id==1.6.1
 identify==2.6.19
 idna==3.18
+import-linter==2.18
 iniconfig==2.3.0
 isoduration==20.11.0
 itsdangerous==2.2.0

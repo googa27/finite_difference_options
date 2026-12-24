@@ -185,7 +185,7 @@ python3.12 -m compileall -q src tests scripts
 ruff check . --select E9,F63,F7,F82
 mypy --ignore-missing-imports --follow-imports=silent src/finite_difference_options/contracts src/finite_difference_options/validation scripts/check_architecture_contract.py
 python3.12 scripts/check_architecture_contract.py
-python3.12 scripts/check_ai_hierarchy_policy.py
+lint-imports
 python3.12 scripts/scan_private_identifiers.py
 python3.12 scripts/check_markdown_links.py
 uv run --with matplotlib==3.10.3 --with pillow==11.3.0 python scripts/generate_readme_validation_visuals.py

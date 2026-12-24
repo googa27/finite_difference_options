@@ -78,20 +78,9 @@ required_fragments = [
   "python -m twine check dist/*",
   "tests/test_packaging_contract.py",
   "scripts/check_architecture_contract.py",
+  "lint-imports",
   "tests/architecture",
 ]
-
-[[import_rules]]
-source = "src/finite_difference_options/pricing"
-forbidden_prefixes = ["fastapi", "typer", "uvicorn", "streamlit"]
-
-[[import_rules]]
-source = "src/finite_difference_options/integrations"
-forbidden_prefixes = ["fastapi", "typer", "uvicorn", "streamlit", "haircut", "pdp", "PDP"]
-
-[[import_rules]]
-source = "src/finite_difference_options/contracts"
-forbidden_prefixes = ["findiff", "fastapi", "typer", "uvicorn", "streamlit", "matplotlib", "seaborn", "plotly", "haircut", "pdp", "PDP"]
 
 [[canonical_capabilities]]
 name = "grids-and-local-metrics"
@@ -196,19 +185,6 @@ public_imports = ["finite_difference_options.solvers"]
 forbidden_legacy_modules = []
 compatibility_shims = []
 
-# Private extracted modules must not depend backwards on their public orchestrators.
-[[import_rules]]
-source = "src/finite_difference_options/integrations/_compiled_pde_contracts.py"
-forbidden_prefixes = ["finite_difference_options.integrations", "finite_difference_options.validation", "finite_difference_options.solvers"]
-
-[[import_rules]]
-source = "src/finite_difference_options/integrations/_compiled_pde_validation.py"
-forbidden_prefixes = ["finite_difference_options.integrations.compiled_pde_adapter", "finite_difference_options.integrations.compiled_pde_black_scholes_route", "finite_difference_options.validation", "finite_difference_options.solvers"]
-
-[[import_rules]]
-source = "src/finite_difference_options/validation/fd_evidence/grid_metrics.py"
-forbidden_prefixes = ["finite_difference_options.validation.fd_verification"]
-
 [[canonical_capabilities]]
 name = "compiled-pde-contract-validation"
 canonical_modules = [
@@ -240,7 +216,3 @@ canonical_modules = [
 public_imports = ["finite_difference_options.integrations", "finite_difference_options.validation.fd_verification"]
 forbidden_legacy_modules = []
 compatibility_shims = []
-
-[[import_rules]]
-source = "src/finite_difference_options/solvers/_compiled_black_scholes.py"
-forbidden_prefixes = ["finite_difference_options.integrations", "finite_difference_options.validation", "financial_problem_formulations", "fastapi", "typer", "streamlit"]

@@ -30,6 +30,7 @@ The test job installs the development profile with `python -m pip install -e '.[
    - mypy on contract-critical modules with ignore-missing-imports and follow-imports=silent;
 2. architecture, documentation, and packaging contracts:
    - `python scripts/check_architecture_contract.py`;
+   - `lint-imports`;
    - `python scripts/check_markdown_links.py`;
    - `pytest -q tests/architecture tests/test_packaging_contract.py --no-cov`;
 3. stable regression suite:
@@ -116,7 +117,7 @@ Issue #51 establishes package metadata, clean-wheel smoke, optional-profile smok
 - benchmark-regression budgets and performance artifacts;
 - maintained frontend dependency and vulnerability policy if the frontend is promoted from optional example to deliverable.
 
-The architecture contract gate (`python scripts/check_architecture_contract.py`) must remain in blocking CI beside `pytest -q tests/architecture tests/test_packaging_contract.py --no-cov`; `docs/architecture_contract.toml` is the reviewed topology source of truth.
+The architecture contract gate (`python scripts/check_architecture_contract.py` and `lint-imports`) must remain in blocking CI beside `pytest -q tests/architecture tests/test_packaging_contract.py --no-cov`; `docs/architecture_contract.toml` is the reviewed topology source of truth.
 
 
 ## Resolver marker scope for the optional dependency repair

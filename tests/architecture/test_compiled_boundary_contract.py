@@ -37,32 +37,3 @@ def test_extracted_module_is_required_by_contract(contract_copy, module):
     (root / "src/finite_difference_options" / module).unlink()
     errors = checker.validate_contract(root, root / "docs/architecture_contract.toml")
     assert any("canonical implementation path is missing" in error and module in error for error in errors), errors
-
-
-@pytest.mark.parametrize(
-    ("module", "statement"),
-    [
-        (
-            "integrations/_compiled_pde_contracts.py",
-            "from finite_difference_options.integrations import compiled_pde_adapter",
-        ),
-        ("integrations/_compiled_pde_contracts.py", "from . import compiled_pde_adapter"),
-        ("integrations/_compiled_pde_contracts.py", "from .compiled_pde_adapter import screen_compiled_pde_payload"),
-        (
-            "integrations/_compiled_pde_validation.py",
-            "import finite_difference_options.integrations.compiled_pde_adapter",
-        ),
-        ("integrations/_compiled_pde_validation.py", "from . import compiled_pde_adapter"),
-        ("integrations/_compiled_pde_validation.py", "from ..validation import fd_verification"),
-        ("validation/fd_evidence/grid_metrics.py", "from finite_difference_options.validation import fd_verification"),
-        ("validation/fd_evidence/grid_metrics.py", "from .. import fd_verification"),
-        ("validation/fd_evidence/grid_metrics.py", "from ..fd_verification import run_fd_bs_verification_benchmark"),
-    ],
-)
-def test_extracted_modules_cannot_import_orchestration_backwards(contract_copy, module, statement):
-    checker, root = contract_copy
-    source = root / "src/finite_difference_options" / module
-    with source.open("a") as stream:
-        stream.write("\n" + statement + "\n")
-    errors = checker.validate_contract(root, root / "docs/architecture_contract.toml")
-    assert any("Import rule violation" in error and module in error for error in errors), errors

@@ -137,7 +137,6 @@
           "finding": "Dependency-graph properties predict defects, supporting import/coupling hotspot review over cosmetic balancing."
         }
       ],
-      "checker": "python3 scripts/check_ai_hierarchy_policy.py",
       "single_branch_runtime_directory": "review_required_above_minimum_descendant_modules",
       "two_branch_dominance_threshold": 0.95
     }
@@ -286,39 +285,17 @@
         ]
       },
       {
-        "capability": "portfolio architecture bootstrap",
+        "capability": "import boundaries",
         "selected": [
-          "Python standard library JSON parser",
-          "JSON-compatible YAML 1.2 contract"
+          "import-linter 2.18",
+          "Ruff TID251"
         ],
         "alternatives": [
-          "hand-written YAML parser",
-          "mandatory remote governance service"
+          "AST import checker in scripts/check_architecture_contract.py"
         ],
-        "evidence": "docs/ARCHITECTURE.md",
-        "adapter_boundary": "scripts/check_portfolio_architecture.py",
-        "custom_code_reason": "narrow repository-specific fitness function not supplied by a maintained generic package"
-      },
-      {
-        "capability": "governance YAML parsing",
-        "selected": [
-          "PyYAML 6.0.3 (governance-only)"
-        ],
-        "alternatives": [
-          "Regex parsing",
-          "Custom YAML parser"
-        ],
-        "evidence": "requirements-architecture.txt, YAML 1.2 workflow fixtures, and https://pyyaml.org/",
-        "adapter_boundary": "Restricted to repository governance scripts; not added to application runtime dependencies.",
-        "custom_code_reason": "Use the maintained safe loader rather than a hand-written workflow parser.",
-        "maintenance_evidence": "https://github.com/yaml/pyyaml/releases/tag/6.0.3",
-        "api_stability_evidence": "https://pyyaml.org/wiki/PyYAMLDocumentation",
-        "license_evidence": "https://github.com/yaml/pyyaml/blob/6.0.3/LICENSE",
-        "api_license_evidence": "https://github.com/yaml/pyyaml/blob/6.0.3/LICENSE",
-        "oracle_or_reference_tests": [
-          "scripts/selftest_ai_hierarchy_policy.py",
-          "tests/architecture/test_ai_hierarchy_policy.py"
-        ]
+        "evidence": "pyproject.toml [tool.importlinter] and https://import-linter.readthedocs.io/",
+        "adapter_boundary": "Development and CI only.",
+        "custom_code_reason": "None. scripts/check_architecture_contract.py keeps the topology and ownership rules that no maintained package supplies."
       },
       {
         "capability": "GitHub Actions static security audit",
@@ -330,14 +307,13 @@
         ],
         "evidence": "requirements-architecture.txt and https://github.com/zizmorcore/zizmor",
         "adapter_boundary": "Offline CI audit of .github workflow definitions; no application runtime coupling.",
-        "custom_code_reason": "The local checker owns portfolio-specific policy while Zizmor supplies maintained security rules.",
+        "custom_code_reason": "No custom workflow audit.",
         "maintenance_evidence": "https://github.com/zizmorcore/zizmor/releases/tag/v1.28.0",
         "api_stability_evidence": "https://docs.zizmor.sh/",
         "license_evidence": "https://github.com/zizmorcore/zizmor/blob/v1.28.0/LICENSE",
         "api_license_evidence": "https://github.com/zizmorcore/zizmor/blob/v1.28.0/LICENSE",
         "oracle_or_reference_tests": [
-          ".github/workflows/ai-hierarchy-policy.yml",
-          "scripts/selftest_ai_hierarchy_policy.py"
+          ".github/workflows/ai-hierarchy-policy.yml"
         ]
       }
     ]
@@ -393,9 +369,9 @@
       "setup": "python -m pip install -e '.[dev]'",
       "test": "python -m pytest -q",
       "lint": "ruff check . && ruff format --check .",
-      "architecture": "python scripts/check_portfolio_architecture.py"
+      "architecture": "python scripts/check_architecture_contract.py && lint-imports"
     },
-    "ci_workflow": ".github/workflows/portfolio-architecture.yml",
+    "ci_workflow": ".github/workflows/ci.yml",
     "mirror_source": "where pertinent"
   },
   "data": {
@@ -428,7 +404,7 @@
   "governance": {
     "architecture_source": "docs/ARCHITECTURE.yaml",
     "update_rule": "Update contract, prose, AGENTS, tests, CI, AI/human interfaces, and public API in the same change.",
-    "checker": "scripts/check_portfolio_architecture.py",
+    "checker": "scripts/check_architecture_contract.py",
     "required_documents": [
       "AGENTS.md",
       "docs/ARCHITECTURE.yaml",
@@ -476,8 +452,7 @@
           "source": "https://doi.org/10.1109/ICSE48619.2023.00085",
           "finding": "LLM-assisted test generation can improve coverage when combined with search; generated assertions still require an independent validated oracle."
         }
-      ],
-      "checker": "python3 scripts/check_ai_hierarchy_policy.py"
+      ]
     },
     "github_actions": {
       "action_pinning": "full_length_commit_sha",
@@ -583,7 +558,7 @@
       "reason": "Legacy package fan-out predates the portfolio ratchet; immediate restructuring would create broad compatibility risk.",
       "owner": "googa27 Portfolio Project #24",
       "risk": "Navigation and coupling remain higher until cohesive subpackages are extracted.",
-      "accepted_ceiling": 17,
+      "accepted_ceiling": 16,
       "refactoring_trigger": "The next feature that would add an immediate runtime entry must first reduce this level to 10 or document a narrower approved replacement exception."
     },
     {
@@ -592,7 +567,7 @@
       "reason": "Legacy cohesive/compatibility surface exceeds the new maintainability budget and requires staged extraction rather than a blind split.",
       "owner": "googa27 Portfolio Project #24",
       "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden.",
-      "accepted_ceiling": 1448,
+      "accepted_ceiling": 1274,
       "refactoring_trigger": "The file may not grow; the next behavioral change must extract a cohesive responsibility behind compatibility tests or reduce the accepted ceiling."
     },
     {
@@ -601,7 +576,7 @@
       "reason": "Legacy cohesive/compatibility surface exceeds the new maintainability budget and requires staged extraction rather than a blind split.",
       "owner": "googa27 Portfolio Project #24",
       "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden.",
-      "accepted_ceiling": 547,
+      "accepted_ceiling": 546,
       "refactoring_trigger": "Issue #141 added one exact compiled-PDE capability claim; any further growth must extract a cohesive responsibility behind compatibility tests or reduce the accepted ceiling."
     },
     {
@@ -619,7 +594,7 @@
       "reason": "Legacy cohesive/compatibility surface exceeds the new maintainability budget and requires staged extraction rather than a blind split.",
       "owner": "googa27 Portfolio Project #24",
       "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden.",
-      "accepted_ceiling": 539,
+      "accepted_ceiling": 508,
       "refactoring_trigger": "The file may not grow; the next behavioral change must extract a cohesive responsibility behind compatibility tests or reduce the accepted ceiling."
     },
     {
@@ -637,16 +612,7 @@
       "reason": "Legacy cohesive/compatibility surface exceeds the new maintainability budget and requires staged extraction rather than a blind split.",
       "owner": "googa27 Portfolio Project #24",
       "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden.",
-      "accepted_ceiling": 627,
-      "refactoring_trigger": "The file may not grow; the next behavioral change must extract a cohesive responsibility behind compatibility tests or reduce the accepted ceiling."
-    },
-    {
-      "rule": "python_module_max_lines",
-      "path": "src/finite_difference_options/solvers/finite_difference.py",
-      "reason": "Legacy cohesive/compatibility surface exceeds the new maintainability budget and requires staged extraction rather than a blind split.",
-      "owner": "googa27 Portfolio Project #24",
-      "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden.",
-      "accepted_ceiling": 749,
+      "accepted_ceiling": 523,
       "refactoring_trigger": "The file may not grow; the next behavioral change must extract a cohesive responsibility behind compatibility tests or reduce the accepted ceiling."
     },
     {
@@ -655,7 +621,7 @@
       "reason": "Issue #141 adds a VQPW compiled pde_ir.v0 public-synthetic registry row and runner in the existing monolithic registry while preserving the no-new-module architecture until the planned registry split.",
       "owner": "googa27/finite_difference_options#141",
       "risk": "Large context increases change blast radius, review cost, and AI/human navigation burden; the new runner is isolated and public-synthetic only.",
-      "accepted_ceiling": 1732,
+      "accepted_ceiling": 1646,
       "refactoring_trigger": "The next benchmark-registry feature must extract executable runners or registry row construction into cohesive submodules before adding registry code."
     },
     {

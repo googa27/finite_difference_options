@@ -3,6 +3,7 @@ __pycache__/
 *.pyo
 *.pyd
 .pytest_cache/
+.import_linter_cache/
 .env
 .ipynb_checkpoints/
 .venv

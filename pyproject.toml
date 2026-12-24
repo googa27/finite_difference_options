@@ -74,6 +74,7 @@ dev = [
     "fastapi>=0.116,<1",
     "GitPython>=3.2.1,<4",
     "httpx2>=2.12,<3",
+    "import-linter>=2.18,<3",
     "matplotlib>=3.10,<4",
     "mypy>=1.17,<2",
     "pip-audit>=2.7,<3",
@@ -115,10 +116,95 @@ target-version = "py312"
 extend-exclude = [".agent_workspace", "build"]
 
 [tool.ruff.lint]
-select = ["E", "F", "B"]
+select = ["E", "F", "B", "TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"src".msg = "Import finite_difference_options, not the source directory."
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D"]
+
+[tool.importlinter]
+root_package = "finite_difference_options"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Numerical core does not use app, plotting or Haircut packages"
+type = "forbidden"
+source_modules = [
+    "finite_difference_options.boundary_conditions",
+    "finite_difference_options.contracts",
+    "finite_difference_options.exceptions",
+    "finite_difference_options.greeks",
+    "finite_difference_options.grids",
+    "finite_difference_options.instruments",
+    "finite_difference_options.integrations",
+    "finite_difference_options.models",
+    "finite_difference_options.pricing",
+    "finite_difference_options.processes",
+    "finite_difference_options.solvers",
+    "finite_difference_options.utils",
+    "finite_difference_options.validation",
+]
+forbidden_modules = [
+    "finite_difference_options.api",
+    "finite_difference_options.cli",
+    "finite_difference_options.plotting",
+    "fastapi",
+    "financial_problem_formulations",
+    "haircut",
+    "haircut_engine",
+    "matplotlib",
+    "pdp",
+    "plotly",
+    "seaborn",
+    "streamlit",
+    "typer",
+    "uvicorn",
+]
+
+[[tool.importlinter.contracts]]
+name = "Importing the package root stays free of app and plotting packages"
+type = "forbidden"
+as_packages = false
+source_modules = ["finite_difference_options"]
+forbidden_modules = ["fastapi", "matplotlib", "plotly", "seaborn", "streamlit", "typer", "uvicorn"]
+
+[[tool.importlinter.contracts]]
+name = "Contracts do not use findiff"
+type = "forbidden"
+source_modules = ["finite_difference_options.contracts"]
+forbidden_modules = ["findiff"]
+
+[[tool.importlinter.contracts]]
+name = "Compiled PDE contracts and validation do not use what orchestrates them"
+type = "layers"
+layers = [
+    "finite_difference_options.integrations.compiled_pde_adapter : finite_difference_options.integrations.compiled_pde_black_scholes_route",
+    "finite_difference_options.integrations._compiled_pde_validation",
+    "finite_difference_options.integrations._compiled_pde_contracts",
+]
+
+[[tool.importlinter.contracts]]
+name = "Compiled PDE contracts and validation do not use solvers or evidence"
+type = "forbidden"
+source_modules = [
+    "finite_difference_options.integrations._compiled_pde_contracts",
+    "finite_difference_options.integrations._compiled_pde_validation",
+]
+forbidden_modules = ["finite_difference_options.solvers", "finite_difference_options.validation"]
+
+[[tool.importlinter.contracts]]
+name = "The compiled Black-Scholes kernel does not use integrations or validation"
+type = "forbidden"
+source_modules = ["finite_difference_options.solvers._compiled_black_scholes"]
+forbidden_modules = ["finite_difference_options.integrations", "finite_difference_options.validation"]
+
+[[tool.importlinter.contracts]]
+name = "Grid metrics do not use the verification that runs them"
+type = "forbidden"
+source_modules = ["finite_difference_options.validation.fd_evidence.grid_metrics"]
+forbidden_modules = ["finite_difference_options.validation.fd_verification"]
 
 [tool.pytest.ini_options]
 markers = [
